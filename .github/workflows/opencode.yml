@@ -1,0 +1,241 @@
+name: OpenCode Cloud Agent
+
+on:
+  # 1. Comment "/oc <your instructions>" on any Issue or Pull Request (e.g. from the GitHub iOS app)
+  issue_comment:
+    types: [created]
+
+  # 2. Automatic daily run at 8:00 AM Philippine Time (00:00 UTC)
+  # Picks up the oldest open Issue labeled "ai-todo" and opens a Pull Request for it.
+  schedule:
+    - cron: '0 0 * * *'
+
+  # 3. Manual "Run workflow" button right from the GitHub app on your phone
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: 'Task or question for OpenCode'
+        required: true
+        type: string
+        default: 'Review open issues and recent code in Klaro, check for bugs, and summarize findings.'
+      model:
+        description: 'Free OpenCode model'
+        required: true
+        type: choice
+        options:
+          - opencode/deepseek-v4.1-flash-free
+          - opencode/nemotron-3.5-super-vl-free
+          - opencode/mimo-v2.6-flash-free
+          - opencode/flint-40b-free
+        default: opencode/deepseek-v4.1-flash-free
+
+concurrency:
+  group: opencode-${{ github.event.issue.number || github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  opencode:
+    # Security: on issue/PR comments, only allow the repo owner or collaborators, and require /oc or /opencode
+    if: |
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'issue_comment' &&
+        contains(fromJson('["OWNER","COLLABORATOR","MEMBER"]'), github.event.comment.author_association) &&
+        (contains(github.event.comment.body, '/oc') || contains(github.event.comment.body, '/opencode'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve task and target branch
+        id: task
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          IS_PR: ${{ github.event.issue.pull_request != null }}
+          MANUAL_PROMPT: ${{ inputs.prompt }}
+          MANUAL_MODEL: ${{ inputs.model }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          DEFAULT_MODEL="opencode/deepseek-v4.1-flash-free"
+          MODEL="${MANUAL_MODEL:-$DEFAULT_MODEL}"
+          SKIP="false"
+          TARGET_ISSUE=""
+          BRANCH=""
+          PROMPT=""
+
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            # Find the oldest open issue labeled "ai-todo"
+            ISSUE_JSON=$(gh issue list --label "ai-todo" --state open --limit 50 --json number,title,body)
+            COUNT=$(echo "$ISSUE_JSON" | jq 'length')
+            if [ "$COUNT" -eq 0 ]; then
+              echo "No open issues labeled 'ai-todo'. Skipping to save free minutes."
+              SKIP="true"
+            else
+              TARGET_ISSUE=$(echo "$ISSUE_JSON" | jq -r '.[-1].number')
+              TITLE=$(echo "$ISSUE_JSON" | jq -r '.[-1].title')
+              BODY=$(echo "$ISSUE_JSON" | jq -r '.[-1].body // ""')
+              BRANCH="ai/issue-${TARGET_ISSUE}-${RUN_ID}"
+              PROMPT="You are working autonomously on GitHub Issue #${TARGET_ISSUE} in the Klaro Django repository.
+
+          Issue Title: ${TITLE}
+
+          Issue Description:
+          ${BODY}
+
+          Instructions:
+          1. Inspect the relevant files in this repository first.
+          2. Implement a clean, minimal solution (never touch .env or commit secrets).
+          3. Keep changes focused on this issue.
+          4. At the end, give a clear, plain-English summary of what you changed and any manual steps needed."
+            fi
+
+          elif [ "$EVENT_NAME" = "issue_comment" ]; then
+            TARGET_ISSUE="$ISSUE_NUMBER"
+            # React with 👀 so you know immediately on your phone that the agent woke up
+            gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes >/dev/null 2>&1 || true
+
+            if [ "$IS_PR" = "true" ]; then
+              PR_BRANCH=$(gh pr view "$ISSUE_NUMBER" --json headRefName -q '.headRefName')
+              BRANCH="$PR_BRANCH"
+              git fetch origin "$PR_BRANCH"
+              git checkout "$PR_BRANCH"
+            else
+              BRANCH="ai/issue-${ISSUE_NUMBER}-${RUN_ID}"
+            fi
+
+            PROMPT="You were triggered via a comment on GitHub #${ISSUE_NUMBER} in the Klaro Django repository.
+
+          Title: ${ISSUE_TITLE}
+
+          Description:
+          ${ISSUE_BODY}
+
+          User request:
+          ${COMMENT_BODY}
+
+          Instructions:
+          1. Read the actual repository files before answering or editing.
+          2. If code changes are requested, make clean, minimal edits directly in the repository (never commit .env or secrets).
+          3. If it's only a question or review, do not modify files—just answer clearly.
+          4. Reply in clear, plain English."
+
+          else
+            # workflow_dispatch (manual button)
+            BRANCH="ai/task-${RUN_ID}"
+            PROMPT="${MANUAL_PROMPT}"
+          fi
+
+          echo "skip=${SKIP}" >> "$GITHUB_OUTPUT"
+          echo "model=${MODEL}" >> "$GITHUB_OUTPUT"
+          echo "issue=${TARGET_ISSUE}" >> "$GITHUB_OUTPUT"
+          echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
+          {
+            echo "prompt<<__OPENCODE_EOF__"
+            echo "$PROMPT"
+            echo "__OPENCODE_EOF__"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install OpenCode
+        if: steps.task.outputs.skip != 'true'
+        run: |
+          curl -fsSL https://opencode.ai/install | bash
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+
+      - name: Run OpenCode Agent
+        id: agent
+        if: steps.task.outputs.skip != 'true'
+        env:
+          OPENCODE_CONFIG_CONTENT: '{"autoupdate":false,"permission":{"edit":"allow","bash":"allow","webfetch":"allow","external_directory":"allow","doom_loop":"allow"}}'
+          MODEL: ${{ steps.task.outputs.model }}
+          PROMPT: ${{ steps.task.outputs.prompt }}
+          BRANCH: ${{ steps.task.outputs.branch }}
+          IS_PR: ${{ github.event.issue.pull_request != null }}
+        run: |
+          set -euo pipefail
+          if [ "$IS_PR" != "true" ] && [ -n "$BRANCH" ]; then
+            git checkout -b "$BRANCH"
+          fi
+
+          opencode run --model "$MODEL" --auto "$PROMPT" 2>&1 | tee /tmp/opencode-reply.txt
+
+      - name: Commit changes, open Pull Request, and reply
+        if: steps.task.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUM: ${{ steps.task.outputs.issue }}
+          BRANCH: ${{ steps.task.outputs.branch }}
+          MODEL: ${{ steps.task.outputs.model }}
+          IS_PR: ${{ github.event.issue.pull_request != null }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "opencode-agent[bot]"
+          git config user.email "opencode-agent[bot]@users.noreply.github.com"
+
+          PR_URL=""
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            # Safety guard: never commit .env files
+            git reset -- .env '**/.env' 2>/dev/null || true
+
+            if [ -n "$(git diff --cached --name-only)" ]; then
+              COMMIT_MSG="chore(ai): automated update via OpenCode"
+              if [ -n "$ISSUE_NUM" ]; then
+                COMMIT_MSG="feat(ai): work on issue #${ISSUE_NUM}"
+              fi
+              git commit -m "$COMMIT_MSG"
+              git push -u origin "$BRANCH"
+
+              if [ "$IS_PR" != "true" ]; then
+                PR_TITLE="AI: Automated changes"
+                PR_BODY="Generated automatically by OpenCode (\`${MODEL}\`)."
+                if [ -n "$ISSUE_NUM" ]; then
+                  PR_TITLE="AI: Resolve #${ISSUE_NUM}"
+                  PR_BODY="Closes #${ISSUE_NUM}
+
+          Generated automatically by OpenCode (\`${MODEL}\`). Please review before merging."
+                fi
+                PR_URL=$(gh pr create --base main --head "$BRANCH" --title "$PR_TITLE" --body "$PR_BODY")
+              fi
+            fi
+          fi
+
+          # Strip ANSI escape codes and trim reply so it renders cleanly in the GitHub app
+          REPLY=$(sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' /tmp/opencode-reply.txt | tail -c 12000 || true)
+          SUMMARY="### OpenCode Summary (\`${MODEL}\`)
+          "
+          if [ -n "$PR_URL" ]; then
+            SUMMARY="${SUMMARY}
+          **Pull Request created:** ${PR_URL}
+          "
+          fi
+          SUMMARY="${SUMMARY}
+          ${REPLY}"
+
+          echo "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$ISSUE_NUM" ]; then
+            gh issue comment "$ISSUE_NUM" --body "$SUMMARY"
+            if [ "$EVENT_NAME" = "schedule" ] && [ -n "$PR_URL" ]; then
+              # Remove ai-todo label so tomorrow's schedule doesn't redo the same issue
+              gh issue edit "$ISSUE_NUM" --remove-label "ai-todo" || true
+            fi
+          fi
