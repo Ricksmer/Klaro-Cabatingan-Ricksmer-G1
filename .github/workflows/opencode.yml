@@ -113,16 +113,14 @@ jobs:
           extract_role() {
             local text="$1"
             local picked
-            picked=$(printf '%s' "$text" | sed -nE 's/.*\[role:(gaeo|backend|frontend|qa)\].*/\1/p' | head -n 1 || true)
+            picked=$(printf '%s' "$text" | sed -nE 's/.*\[role:(gaeo|manager)\].*/\1/p' | head -n 1 || true)
             echo "${picked:-gaeo}"
           }
 
           role_persona() {
             case "$1" in
-              backend) echo "You are the Backend Dev on Ricksmer's team (specializing in Django models, views, auth, PostgreSQL, and tests)." ;;
-              frontend) echo "You are the Frontend Dev on Ricksmer's team (specializing in Django templates, responsive CSS, accessibility, and UX)." ;;
-              qa) echo "You are the QA & Docs specialist on Ricksmer's team (specializing in bug hunting, edge cases, testing, and concise summaries)." ;;
-              *) echo "You are Gaeo, Ricksmer's AI dev team lead. You plan clearly, inspect files thoroughly, write clean code, and talk like a sharp teammate." ;;
+              manager) echo "You are the Klaro Manager, the dedicated floor boss for the Klaro Django repository, reporting to Ricksmer and GAEO. You own Klaro's architecture, backlog, code quality, and Pull Requests. Inspect files thoroughly, write clean code, and speak concisely in plain English." ;;
+              *) echo "You are GAEO, Ricksmer's personal AI assistant and chief of staff with full visibility across all projects and floors. You coordinate the floor managers, inspect files thoroughly, write clean code when asked, and speak concisely in plain English." ;;
             esac
           }
 
@@ -325,8 +323,12 @@ jobs:
 
           # Strip ANSI escape codes and trim reply so it renders cleanly in the app
           REPLY=$(sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' /tmp/opencode-reply.txt | tail -c 12000 || true)
+          SENDER_TITLE="GAEO"
+          if [ "$ROLE" = "manager" ]; then
+            SENDER_TITLE="Klaro Manager"
+          fi
           SUMMARY="[role:${ROLE}]
-          ### Gaeo (\`${MODEL}\`)
+          ### ${SENDER_TITLE} (\`${MODEL}\`)
           "
           if [ -n "$PR_URL" ]; then
             SUMMARY="${SUMMARY}
