@@ -110,9 +110,27 @@ jobs:
             esac
           }
 
-          strip_tags() {
-            printf '%s' "$1" | sed -E 's/\[model:[^]]+\]//g; s/(^|[[:space:]])\/(oc|opencode)([[:space:]]|$)/\1/g'
+          extract_role() {
+            local text="$1"
+            local picked
+            picked=$(printf '%s' "$text" | sed -nE 's/.*\[role:(gaeo|backend|frontend|qa)\].*/\1/p' | head -n 1 || true)
+            echo "${picked:-gaeo}"
           }
+
+          role_persona() {
+            case "$1" in
+              backend) echo "You are the Backend Dev on Ricksmer's team (specializing in Django models, views, auth, PostgreSQL, and tests)." ;;
+              frontend) echo "You are the Frontend Dev on Ricksmer's team (specializing in Django templates, responsive CSS, accessibility, and UX)." ;;
+              qa) echo "You are the QA & Docs specialist on Ricksmer's team (specializing in bug hunting, edge cases, testing, and concise summaries)." ;;
+              *) echo "You are Gaeo, Ricksmer's AI dev team lead. You plan clearly, inspect files thoroughly, write clean code, and talk like a sharp teammate." ;;
+            esac
+          }
+
+          strip_tags() {
+            printf '%s' "$1" | sed -E 's/\[model:[^]]+\]//g; s/\[role:[^]]+\]//g; s/(^|[[:space:]])\/(oc|opencode)([[:space:]]|$)/\1/g'
+          }
+
+          ROLE="gaeo"
 
           if [ "$EVENT_NAME" = "schedule" ]; then
             # Find the oldest open issue labeled "ai-todo"
@@ -145,12 +163,16 @@ jobs:
           elif [ "$EVENT_NAME" = "issues" ]; then
             TARGET_ISSUE="$ISSUE_NUMBER"
             MODEL=$(extract_free_model "$ISSUE_BODY")
+            ROLE=$(extract_role "$ISSUE_BODY")
+            PERSONA=$(role_persona "$ROLE")
             CLEAN_BODY=$(strip_tags "$ISSUE_BODY")
-            # React with 👀 on the issue so you know immediately on your phone that the agent woke up
+            # React with eyes on the issue so you know immediately that Gaeo woke up
             gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/reactions" -f content=eyes >/dev/null 2>&1 || true
             BRANCH="ai/issue-${ISSUE_NUMBER}-${RUN_ID}"
 
-            PROMPT="You are a helpful AI dev assistant working on the Klaro Django repository (Thread #${ISSUE_NUMBER}: ${ISSUE_TITLE}).
+            PROMPT="${PERSONA}
+
+          You are working on the Klaro Django repository (Thread #${ISSUE_NUMBER}: ${ISSUE_TITLE}).
 
           User message:
           ${CLEAN_BODY}
@@ -164,9 +186,10 @@ jobs:
           elif [ "$EVENT_NAME" = "issue_comment" ]; then
             TARGET_ISSUE="$ISSUE_NUMBER"
             MODEL=$(extract_free_model "$COMMENT_BODY")
+            ROLE=$(extract_role "$COMMENT_BODY")
+            PERSONA=$(role_persona "$ROLE")
             CLEAN_COMMENT=$(strip_tags "$COMMENT_BODY")
             CLEAN_ISSUE_BODY=$(strip_tags "$ISSUE_BODY")
-            # React with 👀 so you know immediately on your phone that the agent woke up
             gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes >/dev/null 2>&1 || true
 
             # Pull recent thread messages for multi-turn chat context (excluding current comment)
@@ -182,7 +205,9 @@ jobs:
               BRANCH="ai/issue-${ISSUE_NUMBER}-${RUN_ID}"
             fi
 
-            PROMPT="You are a helpful AI dev assistant chatting with the developer about the Klaro Django repository (Thread #${ISSUE_NUMBER}: ${ISSUE_TITLE}).
+            PROMPT="${PERSONA}
+
+          You are chatting with Ricksmer about the Klaro Django repository (Thread #${ISSUE_NUMBER}: ${ISSUE_TITLE}).
 
           Initial thread topic:
           ${CLEAN_ISSUE_BODY}
@@ -207,6 +232,7 @@ jobs:
 
           echo "skip=${SKIP}" >> "$GITHUB_OUTPUT"
           echo "model=${MODEL}" >> "$GITHUB_OUTPUT"
+          echo "role=${ROLE}" >> "$GITHUB_OUTPUT"
           echo "issue=${TARGET_ISSUE}" >> "$GITHUB_OUTPUT"
           echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
           {
@@ -251,6 +277,7 @@ jobs:
           ISSUE_NUM: ${{ steps.task.outputs.issue }}
           BRANCH: ${{ steps.task.outputs.branch }}
           MODEL: ${{ steps.task.outputs.model }}
+          ROLE: ${{ steps.task.outputs.role }}
           IS_PR: ${{ github.event.issue.pull_request != null }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
@@ -286,9 +313,10 @@ jobs:
             fi
           fi
 
-          # Strip ANSI escape codes and trim reply so it renders cleanly in the GitHub app
+          # Strip ANSI escape codes and trim reply so it renders cleanly in the app
           REPLY=$(sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' /tmp/opencode-reply.txt | tail -c 12000 || true)
-          SUMMARY="### OpenCode Summary (\`${MODEL}\`)
+          SUMMARY="[role:${ROLE}]
+          ### Gaeo (\`${MODEL}\`)
           "
           if [ -n "$PR_URL" ]; then
             SUMMARY="${SUMMARY}
