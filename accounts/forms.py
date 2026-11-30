@@ -1,8 +1,15 @@
+from pathlib import Path
+
 from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth.forms import UserCreationForm
+from django.core.files.uploadedfile import UploadedFile
 
 from .models import User
+
+MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024
+ALLOWED_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
+ALLOWED_IMAGE_CONTENT_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
 
 
 class RegisterForm(UserCreationForm):
@@ -15,8 +22,20 @@ class RegisterForm(UserCreationForm):
         for name in ('first_name', 'last_name', 'email'):
             self.fields[name].required = True
 
+    def clean_first_name(self):
+        value = ' '.join((self.cleaned_data.get('first_name') or '').split())
+        if not value:
+            raise forms.ValidationError('First name is required.')
+        return value
+
+    def clean_last_name(self):
+        value = ' '.join((self.cleaned_data.get('last_name') or '').split())
+        if not value:
+            raise forms.ValidationError('Last name is required.')
+        return value
+
     def clean_email(self):
-        email = self.cleaned_data['email'].lower()
+        email = self.cleaned_data['email'].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('An account with this email already exists.')
         return email
@@ -40,7 +59,7 @@ class EmailLoginForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        email = cleaned.get('email')
+        email = (cleaned.get('email') or '').strip()
         password = cleaned.get('password')
         if email and password:
             account = User.objects.filter(email__iexact=email).first()
@@ -63,14 +82,33 @@ class ProfileForm(forms.ModelForm):
         for name in ('first_name', 'last_name', 'email'):
             self.fields[name].required = True
 
+    def clean_first_name(self):
+        value = ' '.join((self.cleaned_data.get('first_name') or '').split())
+        if not value:
+            raise forms.ValidationError('First name is required.')
+        return value
+
+    def clean_last_name(self):
+        value = ' '.join((self.cleaned_data.get('last_name') or '').split())
+        if not value:
+            raise forms.ValidationError('Last name is required.')
+        return value
+
     def clean_email(self):
-        email = self.cleaned_data['email'].lower()
+        email = self.cleaned_data['email'].strip().lower()
         if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError('Another account already uses this email.')
         return email
 
     def clean_profile_photo(self):
         photo = self.cleaned_data.get('profile_photo')
-        if photo and hasattr(photo, 'size') and photo.size > 2 * 1024 * 1024:
-            raise forms.ValidationError('Photo must be 2 MB or smaller.')
+        if isinstance(photo, UploadedFile):
+            if photo.size > MAX_PROFILE_PHOTO_BYTES:
+                raise forms.ValidationError('Photo must be 2 MB or smaller.')
+            ext = Path(photo.name).suffix.lower()
+            if ext not in ALLOWED_IMAGE_EXTENSIONS:
+                raise forms.ValidationError('Upload a JPG, PNG, or WEBP image.')
+            content_type = getattr(photo, 'content_type', None)
+            if content_type and content_type not in ALLOWED_IMAGE_CONTENT_TYPES:
+                raise forms.ValidationError('Upload a valid JPG, PNG, or WEBP image file.')
         return photo
