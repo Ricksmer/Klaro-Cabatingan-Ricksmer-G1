@@ -46,7 +46,7 @@
       --display:"Fraunces",Georgia,serif;
     }
     * { box-sizing:border-box; }
-    html { min-height:100%; }
+    html { min-height:100%; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
     body {
       margin:0;
       min-height:100vh;
@@ -55,11 +55,14 @@
       font-family:var(--body);
       font-size:var(--text-base);
       line-height:1.55;
+      overflow-x:hidden;
       -webkit-font-smoothing:antialiased;
     }
     a { color:var(--blue-700); }
     button,input,select,textarea { font:inherit; }
-    img { max-width:100%; }
+    button { touch-action:manipulation; }
+    img { max-width:100%; height:auto; }
+    .fact-row dd,.politician-card h2,.politician-card-meta p,.alert span,.account-name { overflow-wrap:anywhere; }
     h1,h2,h3,h4 { margin:0; color:var(--blue-950); font-family:var(--display); line-height:1.12; letter-spacing:-.02em; }
     h1 { font-size:clamp(2rem,5vw,var(--text-3xl)); }
     h2 { font-size:var(--text-xl); }
@@ -104,7 +107,8 @@
       color:var(--sun);
       font-size:1.15rem;
     }
-    .main-nav { display:flex; align-items:center; gap:.15rem; flex:1; }
+    .main-nav { display:flex; align-items:center; gap:.15rem; flex:1; scrollbar-width:none; -ms-overflow-style:none; }
+    .main-nav::-webkit-scrollbar { display:none; }
     .main-nav a {
       min-height:44px;
       display:inline-flex;
@@ -153,6 +157,7 @@
     .content-section + .content-section { margin-top:var(--space-5); }
 
     .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-4); }
+    .grid > *,.action-grid > *,.directory-grid > * { min-width:0; }
     .action-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-4); }
     .stat-card {
       min-height:145px;
@@ -335,8 +340,8 @@
     @media (max-width:900px) {
       .topbar-inner { min-height:68px;gap:.8rem;padding:.75rem var(--space-4);flex-wrap:wrap; }
       .brand { margin-right:auto; }
-      .main-nav { order:3;width:100%;flex:0 0 100%;overflow-x:auto;padding-top:.1rem; }
-      .main-nav a { white-space:nowrap; }
+      .main-nav { order:3;width:100%;flex:0 0 100%;overflow-x:auto;padding-top:.1rem;-webkit-overflow-scrolling:touch; }
+      .main-nav a { white-space:nowrap;flex:none; }
       .account-name { display:none; }
       main { padding:var(--space-6) var(--space-4); }
       main.full-width { padding:0; }
@@ -353,6 +358,15 @@
       .detail-hero { grid-template-columns:170px 1fr; }
       .detail-hero .avatar { width:170px;height:170px;font-size:3.4rem; }
     }
+    @media (max-width:720px) {
+      .table-stack thead { display:none; }
+      .table-stack,.table-stack tbody,.table-stack tr,.table-stack td { display:block;width:100%; }
+      .table-stack tr { padding:var(--space-3) 0;border-bottom:1px solid var(--line); }
+      .table-stack tr:last-child { border-bottom:0; }
+      .table-stack td { display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-4);padding:.4rem 0;border:0;text-align:right; }
+      .table-stack td::before { content:attr(data-label);flex:none;color:var(--muted);font-size:.74rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-align:left; }
+      .table-stack .row-actions { justify-content:flex-end;flex-wrap:wrap;white-space:normal; }
+    }
     @media (max-width:560px) {
       .topbar-inner { padding:.65rem .75rem; }
       .brand { font-size:1.18rem; }
@@ -362,12 +376,14 @@
       .main-nav a { min-height:40px;padding:.4rem .55rem;font-size:.82rem; }
       main { padding:var(--space-5) .75rem var(--space-6); }
       main.full-width { padding:0; }
-      h1 { font-size:2rem; }
-      .page-heading { align-items:flex-start;flex-direction:column; }
+      h1 { font-size:1.9rem; }
+      .page-heading { align-items:flex-start;flex-direction:column;gap:var(--space-3); }
       .page-heading .btn { width:100%; }
-      .card { padding:var(--space-5) var(--space-4);border-radius:7px; }
+      .card { padding:var(--space-5) var(--space-4);border-radius:7px;box-shadow:none; }
       .grid,.action-grid,.directory-grid { grid-template-columns:1fr; }
-      .stat-card { min-height:120px; }
+      .stat-card { min-height:auto;padding:var(--space-4); }
+      .action-card { min-height:auto;padding:var(--space-4); }
+      .search-panel { padding:var(--space-4); }
       .search-form { grid-template-columns:1fr; }
       .search-form .btn { margin:0; }
       .results-line { align-items:flex-start;flex-direction:column;gap:.25rem; }
@@ -375,10 +391,15 @@
       .profile-aside { text-align:left; }
       .profile-aside .avatar { margin:0 0 var(--space-3);width:120px;height:120px;font-size:2.5rem; }
       .fact-row { grid-template-columns:1fr;gap:.15rem;padding:.75rem 0; }
-      .detail-hero { grid-template-columns:1fr; }
-      .detail-hero .avatar { width:150px;height:150px;font-size:3.1rem; }
+      .detail-hero { grid-template-columns:1fr;text-align:center; }
+      .detail-hero .avatar { width:140px;height:140px;margin:0 auto;font-size:2.9rem; }
+      .detail-hero .fact-row { text-align:left; }
+      .politician-card { padding:var(--space-4); }
+      .politician-card-head { align-items:flex-start; }
+      .row-actions { flex-wrap:wrap;white-space:normal; }
       .form-actions { flex-direction:column;align-items:stretch; }
       .form-actions .btn { width:100%; }
+      .alert { padding:.75rem; }
       .auth-story { display:none; }
       .auth-layout { display:block;min-height:calc(100vh - 68px); }
       .auth-panel { min-height:calc(100vh - 68px);padding:var(--space-5) .75rem; }

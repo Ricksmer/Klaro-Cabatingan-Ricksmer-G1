@@ -10,7 +10,7 @@
 <div class="card">
   {% if politicians %}
   <div class="table-wrap">
-    <table>
+    <table class="table-stack">
       <thead>
         <tr><th>Name</th><th>Position</th><th>Term</th><th>Party</th><th>Added by</th><th>Actions</th></tr>
       </thead>
@@ -18,12 +18,12 @@
       {% for p in politicians %}
         {% with term=p.current_term %}
         <tr>
-          <td>{{ p.full_name }}</td>
-          <td>{{ term.position.name|default:"—" }}</td>
-          <td>{% if term %}{{ term.start_year }}–{{ term.end_year }}{% else %}—{% endif %}</td>
-          <td>{{ p.party.name|default:"Independent" }}</td>
-          <td>{{ p.created_by.username|default:"—" }}</td>
-          <td><div class="row-actions">
+          <td data-label="Name">{{ p.full_name }}</td>
+          <td data-label="Position">{{ term.position.name|default:"—" }}</td>
+          <td data-label="Term">{% if term %}{{ term.start_year }}–{{ term.end_year }}{% else %}—{% endif %}</td>
+          <td data-label="Party">{{ p.party.name|default:"Independent" }}</td>
+          <td data-label="Added by">{{ p.created_by.username|default:"—" }}</td>
+          <td data-label="Actions"><div class="row-actions">
             <a href="{% url 'politicians:detail' p.pk %}"><i data-lucide="eye" aria-hidden="true"></i>View</a>
             <a href="{% url 'politicians:edit' p.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit</a>
             <a class="danger-link" href="{% url 'politicians:delete' p.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
