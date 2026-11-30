@@ -278,10 +278,12 @@ jobs:
           fi
           cat /tmp/opencode-reply.txt
 
-      - name: Commit changes, open Pull Request, and reply
+      - name: Commit changes, open Pull Request, deploy live preview, and reply
         if: steps.task.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ISSUE_NUM: ${{ steps.task.outputs.issue }}
           BRANCH: ${{ steps.task.outputs.branch }}
           MODEL: ${{ steps.task.outputs.model }}
@@ -294,6 +296,7 @@ jobs:
           git config user.email "opencode-agent[bot]@users.noreply.github.com"
 
           PR_URL=""
+          PREVIEW_URL=""
           if [ -n "$(git status --porcelain)" ]; then
             git add -A
             # Safety guard: never commit .env files
@@ -307,6 +310,59 @@ jobs:
               git commit -m "$COMMIT_MSG"
               git push -u origin "$BRANCH"
 
+              # Optional live desktop HTML preview of Klaro's rendered Django pages on Cloudflare Pages
+              if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+                (
+                  python3 -m pip install --quiet django pillow python-dotenv >/dev/null 2>&1 || true
+                  mkdir -p /tmp/klaro-preview
+                  cat > /tmp/klaro_preview_settings.py << 'PYEOF'
+          from config.settings import *
+          SECRET_KEY = 'klaro-ci-preview-key'
+          DEBUG = True
+          ALLOWED_HOSTS = ['*']
+          DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': '/tmp/klaro_preview.sqlite3'}}
+          PYEOF
+                  PYTHONPATH=".:/tmp" DJANGO_SETTINGS_MODULE="klaro_preview_settings" python3 - << 'PYEOF'
+          import os, django
+          from django.core.management import call_command
+          from django.test import Client
+          django.setup()
+          call_command('migrate', verbosity=0)
+          c = Client()
+          pages = [
+            ('login.html', '/accounts/login/', 'Login'),
+            ('register.html', '/accounts/register/', 'Register'),
+            ('politicians.html', '/politicians/', 'Politicians Directory'),
+          ]
+          links = []
+          for fname, url, title in pages:
+            try:
+              r = c.get(url, follow=True)
+              if r.status_code == 200 and r.content:
+                with open(f'/tmp/klaro-preview/{fname}', 'wb') as f:
+                  f.write(r.content)
+                links.append((fname, title))
+            except Exception:
+              pass
+          nav = ''.join(f'<a href="{fn}" target="klaroFrame" style="color:#e2e8f0;text-decoration:none;padding:6px 12px;border-radius:8px;background:#1e293b;font-size:13px;">{t}</a>' for fn, t in links)
+          first = links[0][0] if links else 'login.html'
+          index_html = f'<!doctype html><html><head><meta charset="utf-8"><title>Klaro Live Preview</title></head><body style="margin:0;background:#0b0d12;color:#f8fafc;font-family:system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;"><div style="display:flex;align-items:center;gap:10px;padding:10px 16px;background:#0f172a;border-bottom:1px solid #1e293b;"><strong>Klaro Live Preview</strong>{nav}</div><iframe name="klaroFrame" src="{first}" style="flex:1;border:none;width:100%;background:#fff;"></iframe></body></html>'
+          with open('/tmp/klaro-preview/index.html', 'w', encoding='utf-8') as f:
+            f.write(index_html)
+          PYEOF
+                  if [ -d "static" ]; then cp -r static /tmp/klaro-preview/static 2>/dev/null || true; fi
+                ) || true
+                if [ -f "/tmp/klaro-preview/index.html" ]; then
+                  CLOUDFLARE_API_TOKEN="$CF_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT" \
+                    npx --yes wrangler@3 pages project create klaro-preview --production-branch main >/dev/null 2>&1 || true
+                  DEPLOY_OUT=$(CLOUDFLARE_API_TOKEN="$CF_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT" \
+                    npx --yes wrangler@3 pages deploy /tmp/klaro-preview \
+                    --project-name klaro-preview \
+                    --branch "$(echo "$BRANCH" | tr '/_' '--' | cut -c1-48)" 2>&1 || true)
+                  PREVIEW_URL=$(printf '%s' "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.pages\.dev' | head -n 1 || true)
+                fi
+              fi
+
               if [ "$IS_PR" != "true" ]; then
                 PR_TITLE="AI: Automated changes"
                 PR_BODY="Generated automatically by OpenCode (\`${MODEL}\`)."
@@ -315,6 +371,11 @@ jobs:
                   PR_BODY="Closes #${ISSUE_NUM}
 
           Generated automatically by OpenCode (\`${MODEL}\`). Please review before merging."
+                fi
+                if [ -n "$PREVIEW_URL" ]; then
+                  PR_BODY="${PR_BODY}
+
+          **Live Preview:** ${PREVIEW_URL}"
                 fi
                 PR_URL=$(gh pr create --base main --head "$BRANCH" --title "$PR_TITLE" --body "$PR_BODY")
               fi
@@ -333,6 +394,11 @@ jobs:
           if [ -n "$PR_URL" ]; then
             SUMMARY="${SUMMARY}
           **Pull Request created:** ${PR_URL}
+          "
+          fi
+          if [ -n "$PREVIEW_URL" ]; then
+            SUMMARY="${SUMMARY}
+          **Live Preview:** ${PREVIEW_URL}
           "
           fi
           SUMMARY="${SUMMARY}
