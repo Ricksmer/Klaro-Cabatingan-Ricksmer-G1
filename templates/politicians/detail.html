@@ -35,7 +35,7 @@
   {{ politician.biography|linebreaks }}
 </div>
 
-{% if user.role == 'editor' or user.role == 'admin' %}
+{% if user.role == 'admin' or user.role == 'editor' and politician.created_by_id == user.id %}
 <div class="form-actions">
   <a class="btn" href="{% url 'politicians:edit' politician.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit profile</a>
   <a class="btn danger" href="{% url 'politicians:delete' politician.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
