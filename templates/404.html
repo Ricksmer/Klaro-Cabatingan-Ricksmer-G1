@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Page Not Found (404) | Klaro{% endblock %}
+{% block content %}
+<div class="card narrow" style="text-align:center;">
+  <span class="empty-state-icon"><i data-lucide="compass" aria-hidden="true"></i></span>
+  <p class="eyebrow" style="justify-content:center;">Error 404</p>
+  <h1 style="font-size:2rem;margin-bottom:.75rem;">Page not found</h1>
+  <p style="color:var(--muted);margin:0 0 1.5rem;">The page or public official profile you requested does not exist or may have been removed.</p>
+  <div class="form-actions" style="justify-content:center;">
+    <a class="btn" href="{% url 'politicians:directory' %}"><i data-lucide="library" aria-hidden="true"></i>Browse directory</a>
+    <a class="btn secondary" href="{% url 'accounts:home' %}"><i data-lucide="home" aria-hidden="true"></i>Go to home</a>
+  </div>
+</div>
+{% endblock %}
