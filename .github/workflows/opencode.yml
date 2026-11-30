@@ -88,6 +88,32 @@ jobs:
           BRANCH=""
           PROMPT=""
 
+          # Helper: allow switching between FREE OpenCode models via [model:opencode/...] tag
+          extract_free_model() {
+            local text="$1"
+            local picked
+            picked=$(printf '%s' "$text" | sed -nE 's/.*\[model:(opencode\/[a-zA-Z0-9._-]+-free)\].*/\1/p' | head -n 1 || true)
+            case "$picked" in
+              opencode/deepseek-v4.1-flash-free|\
+              opencode/nemotron-3.5-super-vl-free|\
+              opencode/mimo-v2.6-flash-free|\
+              opencode/flint-40b-free|\
+              opencode/beam-free|\
+              opencode/hy4-flash-free|\
+              opencode/iceman-free|\
+              opencode/nemotron-3.5-lightning-free)
+                echo "$picked"
+                ;;
+              *)
+                echo "$DEFAULT_MODEL"
+                ;;
+            esac
+          }
+
+          strip_tags() {
+            printf '%s' "$1" | sed -E 's/\[model:[^]]+\]//g; s/(^|[[:space:]])\/(oc|opencode)([[:space:]]|$)/\1/g'
+          }
+
           if [ "$EVENT_NAME" = "schedule" ]; then
             # Find the oldest open issue labeled "ai-todo"
             ISSUE_JSON=$(gh issue list --label "ai-todo" --state open --limit 50 --json number,title,body)
@@ -99,44 +125,53 @@ jobs:
               TARGET_ISSUE=$(echo "$ISSUE_JSON" | jq -r '.[-1].number')
               TITLE=$(echo "$ISSUE_JSON" | jq -r '.[-1].title')
               BODY=$(echo "$ISSUE_JSON" | jq -r '.[-1].body // ""')
+              MODEL=$(extract_free_model "$BODY")
+              CLEAN_BODY=$(strip_tags "$BODY")
               BRANCH="ai/issue-${TARGET_ISSUE}-${RUN_ID}"
               PROMPT="You are working autonomously on GitHub Issue #${TARGET_ISSUE} in the Klaro Django repository.
 
           Issue Title: ${TITLE}
 
           Issue Description:
-          ${BODY}
+          ${CLEAN_BODY}
 
           Instructions:
           1. Inspect the relevant files in this repository first.
           2. Implement a clean, minimal solution (never touch .env or commit secrets).
           3. Keep changes focused on this issue.
-          4. At the end, give a clear, plain-English summary of what you changed and any manual steps needed."
+          4. Reply casually and clearly like a helpful teammate in plain English—explain what you changed and any manual steps needed."
             fi
 
           elif [ "$EVENT_NAME" = "issues" ]; then
             TARGET_ISSUE="$ISSUE_NUMBER"
+            MODEL=$(extract_free_model "$ISSUE_BODY")
+            CLEAN_BODY=$(strip_tags "$ISSUE_BODY")
             # React with 👀 on the issue so you know immediately on your phone that the agent woke up
             gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/reactions" -f content=eyes >/dev/null 2>&1 || true
             BRANCH="ai/issue-${ISSUE_NUMBER}-${RUN_ID}"
 
-            PROMPT="You were triggered by a new GitHub Issue #${ISSUE_NUMBER} in the Klaro Django repository.
+            PROMPT="You are a helpful AI dev assistant working on the Klaro Django repository (Thread #${ISSUE_NUMBER}: ${ISSUE_TITLE}).
 
-          Title: ${ISSUE_TITLE}
-
-          Request:
-          ${ISSUE_BODY}
+          User message:
+          ${CLEAN_BODY}
 
           Instructions:
           1. Read the actual repository files before answering or editing.
           2. If code changes are requested, make clean, minimal edits directly in the repository (never commit .env or secrets).
           3. If it's only a question or review, do not modify files—just answer clearly.
-          4. Reply in clear, plain English."
+          4. Reply naturally and concisely like a teammate in plain English. Do not dump full raw files."
 
           elif [ "$EVENT_NAME" = "issue_comment" ]; then
             TARGET_ISSUE="$ISSUE_NUMBER"
+            MODEL=$(extract_free_model "$COMMENT_BODY")
+            CLEAN_COMMENT=$(strip_tags "$COMMENT_BODY")
+            CLEAN_ISSUE_BODY=$(strip_tags "$ISSUE_BODY")
             # React with 👀 so you know immediately on your phone that the agent woke up
             gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes >/dev/null 2>&1 || true
+
+            # Pull recent thread messages for multi-turn chat context (excluding current comment)
+            HISTORY=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?per_page=20" \
+              --jq 'map(select(.id != '"${{ github.event.comment.id }}"')) | .[-6:] | map((if .user.type == "Bot" then "Assistant" else "User" end) + ": " + (.body | .[0:1200])) | join("\n\n---\n\n")' 2>/dev/null || true)
 
             if [ "$IS_PR" = "true" ]; then
               PR_BRANCH=$(gh pr view "$ISSUE_NUMBER" --json headRefName -q '.headRefName')
@@ -147,21 +182,22 @@ jobs:
               BRANCH="ai/issue-${ISSUE_NUMBER}-${RUN_ID}"
             fi
 
-            PROMPT="You were triggered via a comment on GitHub #${ISSUE_NUMBER} in the Klaro Django repository.
+            PROMPT="You are a helpful AI dev assistant chatting with the developer about the Klaro Django repository (Thread #${ISSUE_NUMBER}: ${ISSUE_TITLE}).
 
-          Title: ${ISSUE_TITLE}
+          Initial thread topic:
+          ${CLEAN_ISSUE_BODY}
 
-          Description:
-          ${ISSUE_BODY}
+          Recent conversation history:
+          ${HISTORY}
 
-          User request:
-          ${COMMENT_BODY}
+          Latest user message:
+          ${CLEAN_COMMENT}
 
           Instructions:
           1. Read the actual repository files before answering or editing.
           2. If code changes are requested, make clean, minimal edits directly in the repository (never commit .env or secrets).
           3. If it's only a question or review, do not modify files—just answer clearly.
-          4. Reply in clear, plain English."
+          4. Reply naturally and concisely like a teammate in plain English. Do not dump full raw files."
 
           else
             # workflow_dispatch (manual button)
