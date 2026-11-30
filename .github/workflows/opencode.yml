@@ -200,7 +200,13 @@ jobs:
             git checkout -b "$BRANCH"
           fi
 
-          opencode run --model "$MODEL" --auto "$PROMPT" 2>&1 | tee /tmp/opencode-reply.txt
+          opencode run --model "$MODEL" --format json --auto "$PROMPT" > /tmp/opencode-events.jsonl 2>/tmp/opencode-stderr.txt
+          # Extract ONLY the AI's clean text replies (hide raw shell/file tool outputs)
+          jq -Rr 'fromjson? | select(.type == "text") | (.part.text // .text // empty)' /tmp/opencode-events.jsonl > /tmp/opencode-reply.txt || true
+          if [ ! -s /tmp/opencode-reply.txt ]; then
+            cat /tmp/opencode-stderr.txt > /tmp/opencode-reply.txt
+          fi
+          cat /tmp/opencode-reply.txt
 
       - name: Commit changes, open Pull Request, and reply
         if: steps.task.outputs.skip != 'true'
