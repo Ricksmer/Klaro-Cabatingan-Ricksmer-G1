@@ -37,18 +37,18 @@ concurrency:
 
 jobs:
   opencode:
-    # Security: on issues/comments, only allow the repo owner or collaborators, and require /oc or /opencode
+    # Security: strictly allow ONLY @Ricksmer to trigger GAEO cloud runs
     if: |
       github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'Ricksmer') ||
       (
         github.event_name == 'issues' &&
-        contains(fromJson('["OWNER","COLLABORATOR","MEMBER"]'), github.event.issue.author_association) &&
+        github.actor == 'Ricksmer' &&
         (contains(github.event.issue.body, '/oc') || contains(github.event.issue.body, '/opencode'))
       ) ||
       (
         github.event_name == 'issue_comment' &&
-        contains(fromJson('["OWNER","COLLABORATOR","MEMBER"]'), github.event.comment.author_association) &&
+        github.actor == 'Ricksmer' &&
         (contains(github.event.comment.body, '/oc') || contains(github.event.comment.body, '/opencode'))
       )
     runs-on: ubuntu-latest
