@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Delete Party | Klaro{% endblock %}
+{% block nav_politicians %}active{% endblock %}
+{% block nav_politicians_editor %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Political parties</p><h1>Delete party</h1></div>
+</div>
+<div class="card narrow">
+  <div class="empty-state-icon" style="margin:0 0 1rem;"><i data-lucide="triangle-alert" aria-hidden="true"></i></div>
+  <h2>Delete {{ party.name }}?</h2>
+  {% if party.member_count %}
+    <p><strong>{{ party.member_count }}</strong> politician profile{{ party.member_count|pluralize }} currently belong{{ party.member_count|pluralize:"s," }} to this party and will be marked as <strong>Independent</strong> if you continue.</p>
+  {% else %}
+    <p>No politician profiles currently belong to this party. This action cannot be undone.</p>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-actions">
+      <button type="submit" class="btn danger"><i data-lucide="trash-2" aria-hidden="true"></i>Delete party</button>
+      <a class="btn secondary" href="{% url 'politicians:party_list' %}"><i data-lucide="x" aria-hidden="true"></i>Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
