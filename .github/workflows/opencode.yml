@@ -1,7 +1,9 @@
 name: OpenCode Cloud Agent
 
 on:
-  # 1. Comment "/oc <your instructions>" on any Issue or Pull Request (e.g. from the GitHub iOS app)
+  # 1. Open a new Issue with "/oc ..." in the body, OR comment "/oc ..." on any Issue/PR
+  issues:
+    types: [opened]
   issue_comment:
     types: [created]
 
@@ -35,10 +37,15 @@ concurrency:
 
 jobs:
   opencode:
-    # Security: on issue/PR comments, only allow the repo owner or collaborators, and require /oc or /opencode
+    # Security: on issues/comments, only allow the repo owner or collaborators, and require /oc or /opencode
     if: |
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'issues' &&
+        contains(fromJson('["OWNER","COLLABORATOR","MEMBER"]'), github.event.issue.author_association) &&
+        (contains(github.event.issue.body, '/oc') || contains(github.event.issue.body, '/opencode'))
+      ) ||
       (
         github.event_name == 'issue_comment' &&
         contains(fromJson('["OWNER","COLLABORATOR","MEMBER"]'), github.event.comment.author_association) &&
@@ -106,6 +113,25 @@ jobs:
           3. Keep changes focused on this issue.
           4. At the end, give a clear, plain-English summary of what you changed and any manual steps needed."
             fi
+
+          elif [ "$EVENT_NAME" = "issues" ]; then
+            TARGET_ISSUE="$ISSUE_NUMBER"
+            # React with 👀 on the issue so you know immediately on your phone that the agent woke up
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/reactions" -f content=eyes >/dev/null 2>&1 || true
+            BRANCH="ai/issue-${ISSUE_NUMBER}-${RUN_ID}"
+
+            PROMPT="You were triggered by a new GitHub Issue #${ISSUE_NUMBER} in the Klaro Django repository.
+
+          Title: ${ISSUE_TITLE}
+
+          Request:
+          ${ISSUE_BODY}
+
+          Instructions:
+          1. Read the actual repository files before answering or editing.
+          2. If code changes are requested, make clean, minimal edits directly in the repository (never commit .env or secrets).
+          3. If it's only a question or review, do not modify files—just answer clearly.
+          4. Reply in clear, plain English."
 
           elif [ "$EVENT_NAME" = "issue_comment" ]; then
             TARGET_ISSUE="$ISSUE_NUMBER"
