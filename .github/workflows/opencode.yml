@@ -63,7 +63,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Resolve task and target branch
@@ -241,10 +241,20 @@ jobs:
             echo "__OPENCODE_EOF__"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Cache OpenCode binary
+        id: opencode-cache
+        if: steps.task.outputs.skip != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.opencode
+          key: opencode-bin-${{ runner.os }}-v1
+
       - name: Install OpenCode
         if: steps.task.outputs.skip != 'true'
         run: |
-          curl -fsSL https://opencode.ai/install | bash
+          if [ ! -x "$HOME/.opencode/bin/opencode" ]; then
+            curl -fsSL https://opencode.ai/install | bash
+          fi
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
 
       - name: Run OpenCode Agent
