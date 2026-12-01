@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -9,6 +10,8 @@ from .forms import PartyForm, PoliticianForm, TermOfOfficeFormSet
 from .models import Party, Politician, Position, TermOfOffice
 
 EDITOR_ROLES = (User.Role.EDITOR, User.Role.ADMIN)
+MAX_SEARCH_LENGTH = 100
+MAX_SEARCH_WORDS = 5
 
 
 @role_required(*EDITOR_ROLES)
@@ -24,12 +27,20 @@ def manage_list(request):
 def politician_create(request):
     if request.method == 'POST':
         form = PoliticianForm(request.POST, request.FILES)
-        term_formset = TermOfOfficeFormSet(request.POST, prefix='terms')
-        if form.is_valid() and term_formset.is_valid():
-            form.instance.created_by = request.user
-            politician = form.save()
-            term_formset.instance = politician
-            term_formset.save()
+        form_valid = form.is_valid()
+        birth_date = form.cleaned_data.get('birth_date') if form_valid else None
+        term_formset = TermOfOfficeFormSet(
+            request.POST,
+            prefix='terms',
+            birth_date=birth_date,
+        )
+        formset_valid = term_formset.is_valid()
+        if form_valid and formset_valid:
+            with transaction.atomic():
+                form.instance.created_by = request.user
+                politician = form.save()
+                term_formset.instance = politician
+                term_formset.save()
             messages.success(request, f'{politician.full_name} was added.')
             return redirect('politicians:manage')
         messages.error(request, 'Please fix the errors below.')
@@ -48,10 +59,20 @@ def politician_edit(request, pk):
     politician = get_object_or_404(Politician, pk=pk)
     if request.method == 'POST':
         form = PoliticianForm(request.POST, request.FILES, instance=politician)
-        term_formset = TermOfOfficeFormSet(request.POST, instance=politician, prefix='terms')
-        if form.is_valid() and term_formset.is_valid():
-            form.save()
-            term_formset.save()
+        form_valid = form.is_valid()
+        birth_date = form.cleaned_data.get('birth_date') if form_valid else politician.birth_date
+        term_formset = TermOfOfficeFormSet(
+            request.POST,
+            instance=politician,
+            prefix='terms',
+            birth_date=birth_date,
+        )
+        formset_valid = term_formset.is_valid()
+        if form_valid and formset_valid:
+            with transaction.atomic():
+                politician = form.save()
+                term_formset.instance = politician
+                term_formset.save()
             messages.success(request, f'{politician.full_name} was updated.')
             return redirect('politicians:manage')
         messages.error(request, 'Please fix the errors below.')
@@ -70,9 +91,11 @@ def politician_delete(request, pk):
     politician = get_object_or_404(Politician, pk=pk)
     if request.method == 'POST':
         name = politician.full_name
-        if politician.photo:
-            politician.photo.delete(save=False)
-        politician.delete()
+        photo = politician.photo
+        with transaction.atomic():
+            politician.delete()
+        if photo and photo.name:
+            photo.delete(save=False)
         messages.success(request, f'{name} was deleted.')
         return redirect('politicians:manage')
     return render(request, 'politicians/confirm_delete.html', {'politician': politician})
@@ -129,7 +152,8 @@ def party_delete(request, pk):
     )
     if request.method == 'POST':
         name = party.name
-        party.delete()
+        with transaction.atomic():
+            party.delete()
         messages.success(request, f'Party "{name}" was deleted.')
         return redirect('politicians:party_list')
     return render(request, 'politicians/party_confirm_delete.html', {'party': party})
@@ -138,8 +162,8 @@ def party_delete(request, pk):
 # ---- Read-only views ----
 
 def directory(request):
-    q = request.GET.get('q', '').strip()
-    position_id = request.GET.get('position', '')
+    q = request.GET.get('q', '').strip()[:MAX_SEARCH_LENGTH]
+    position_id = request.GET.get('position', '').strip()
 
     latest_rank = (
         TermOfOffice.objects.filter(politician=OuterRef('pk'))
@@ -153,7 +177,7 @@ def directory(request):
         .order_by('rank', 'last_name', 'first_name')
     )
 
-    for word in q.split():
+    for word in q.split()[:MAX_SEARCH_WORDS]:
         politicians = politicians.filter(
             Q(first_name__icontains=word)
             | Q(last_name__icontains=word)

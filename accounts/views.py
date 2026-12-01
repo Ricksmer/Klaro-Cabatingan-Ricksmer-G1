@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -64,12 +65,12 @@ def logout_view(request):
 
 @role_required(User.Role.ADMIN)
 def admin_dashboard(request):
-    context = {
-        'total_users': User.objects.count(),
-        'admin_count': User.objects.filter(role=User.Role.ADMIN).count(),
-        'editor_count': User.objects.filter(role=User.Role.EDITOR).count(),
-        'citizen_count': User.objects.filter(role=User.Role.CITIZEN).count(),
-    }
+    context = User.objects.aggregate(
+        total_users=Count('id'),
+        admin_count=Count('id', filter=Q(role=User.Role.ADMIN)),
+        editor_count=Count('id', filter=Q(role=User.Role.EDITOR)),
+        citizen_count=Count('id', filter=Q(role=User.Role.CITIZEN)),
+    )
     return render(request, 'dashboards/admin.html', context)
 
 
