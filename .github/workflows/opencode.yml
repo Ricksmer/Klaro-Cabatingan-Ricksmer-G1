@@ -21,15 +21,21 @@ on:
         type: string
         default: 'Review open issues and recent code in Klaro, check for bugs, and summarize findings.'
       model:
-        description: 'Free OpenCode model'
+        description: 'OpenCode model'
         required: true
         type: choice
         options:
-          - opencode/deepseek-v4.1-flash-free
           - opencode/nemotron-3.5-super-vl-free
-          - opencode/mimo-v2.6-flash-free
           - opencode/flint-40b-free
-        default: opencode/deepseek-v4.1-flash-free
+          - opencode/mimo-v2.6-flash-free
+          - opencode/hy4-flash-free
+          - google/gemini-4-neon
+          - google/gemini-4-argon
+          - google/gemini-4-hydrogen
+          - anthropic/claude-sonnet-4-6
+          - anthropic/claude-opus-4-6
+          - openai/gpt-5.3-codex
+        default: opencode/nemotron-3.5-super-vl-free
 
 concurrency:
   group: opencode-${{ github.event.issue.number || github.event_name }}
@@ -81,27 +87,33 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          DEFAULT_MODEL="opencode/deepseek-v4.1-flash-free"
+          DEFAULT_MODEL="opencode/nemotron-3.5-super-vl-free"
           MODEL="${MANUAL_MODEL:-$DEFAULT_MODEL}"
           SKIP="false"
           TARGET_ISSUE=""
           BRANCH=""
           PROMPT=""
 
-          # Helper: allow switching between FREE OpenCode models via [model:opencode/...] tag
+          # Helper: allow switching between Unlimited OpenCode models and Frontier models (via repo Actions Secrets)
           extract_free_model() {
             local text="$1"
             local picked
-            picked=$(printf '%s' "$text" | sed -nE 's/.*\[model:(opencode\/[a-zA-Z0-9._-]+-free)\].*/\1/p' | head -n 1 || true)
+            picked=$(printf '%s' "$text" | sed -nE 's/.*\[model:((opencode|google|anthropic|openai)\/[a-zA-Z0-9._-]+)\].*/\1/p' | head -n 1 || true)
             case "$picked" in
-              opencode/deepseek-v4.1-flash-free|\
               opencode/nemotron-3.5-super-vl-free|\
               opencode/mimo-v2.6-flash-free|\
               opencode/flint-40b-free|\
               opencode/beam-free|\
               opencode/hy4-flash-free|\
               opencode/iceman-free|\
-              opencode/nemotron-3.5-lightning-free)
+              opencode/nemotron-3.5-lightning-free|\
+              opencode/deepseek-v4.1-flash-free|\
+              google/gemini-4-neon|\
+              google/gemini-4-argon|\
+              google/gemini-4-hydrogen|\
+              anthropic/claude-sonnet-4-6|\
+              anthropic/claude-opus-4-6|\
+              openai/gpt-5.3-codex)
                 echo "$picked"
                 ;;
               *)
@@ -119,8 +131,8 @@ jobs:
 
           role_persona() {
             case "$1" in
-              manager) echo "You are the Klaro Manager, the dedicated floor boss for the Klaro Django repository, reporting to Ricksmer and GAEO. You own Klaro's architecture, backlog, code quality, and Pull Requests. Inspect files thoroughly, write clean code, and speak concisely in plain English." ;;
-              *) echo "You are GAEO, Ricksmer's personal AI assistant and chief of staff with full visibility across all projects and floors. You coordinate the floor managers, inspect files thoroughly, write clean code when asked, and speak concisely in plain English." ;;
+              manager) echo "You are the Klaro Manager, the dedicated floor boss for the Klaro Django repository, reporting to Ricksmer and GAEO. You own Klaro's architecture, backlog, code quality, and Pull Requests. Inspect files thoroughly, write clean code, never claim a feature is implemented unless you verified it in the actual files, and speak concisely in plain English." ;;
+              *) echo "You are GAEO, Ricksmer's personal AI assistant and chief of staff with full visibility across all projects and floors. You coordinate the floor managers, inspect files thoroughly, write clean code when asked, never claim a feature is implemented unless you verified it in the actual files, and speak concisely in plain English." ;;
             esac
           }
 
@@ -260,6 +272,10 @@ jobs:
         if: steps.task.outputs.skip != 'true'
         env:
           OPENCODE_CONFIG_CONTENT: '{"autoupdate":false,"permission":{"edit":"allow","bash":"allow","webfetch":"allow","external_directory":"allow","doom_loop":"allow"}}'
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           MODEL: ${{ steps.task.outputs.model }}
           PROMPT: ${{ steps.task.outputs.prompt }}
           BRANCH: ${{ steps.task.outputs.branch }}
