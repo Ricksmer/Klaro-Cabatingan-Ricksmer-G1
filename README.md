@@ -1,6 +1,6 @@
 # Klaro
 
-Klaro is a web-based political information and civic literacy system for Filipino citizens. This repository contains **Project Development 1: the Account Feature**, which the rest of the system will depend on.
+Klaro is a web-based political information and civic literacy system for Filipino citizens, storing verified records on the President, Vice President, and Senators of the Philippines.
 
 - **Course:** CSIT327 Information Management 2
 - **Section:** G1
@@ -8,34 +8,40 @@ Klaro is a web-based political information and civic literacy system for Filipin
 
 ## Tech Stack
 
-- Full-stack Django (backend and frontend through Django templates)
-- PostgreSQL hosted on Supabase
-- Django's built-in authentication (hashed passwords)
-- Pillow (profile photo uploads)
+- Full-stack Django 6.1 (backend and frontend through Django templates)
+- PostgreSQL hosted on Supabase (with in-memory SQLite test runner support)
+- Django built-in authentication (hashed passwords, CSRF & session hardening)
+- Pillow (profile and politician photo uploads)
 
-## Features (Account Feature)
+## Features
 
-1. **Account Registration**: registration form with required-field checks, email format validation, unique username and email, and password confirmation. Passwords are hashed. Clear success and error messages are shown.
-2. **Login / Logout**: log in with email and password, error message on invalid credentials, logout ends the session. Pages that need a logged-in user redirect to the login page.
-3. **Role-Based Dashboards**: three roles, each with its own dashboard and navigation. A user cannot open another role's dashboard by typing its URL; they are sent back to their own dashboard.
-4. **User Profile**: view and edit your own profile (name, email, contact number, profile photo). Users can only view and edit their own profile.
+### Standard Features (Project Development 1)
+1. **Account Registration**: Registration form with server-side validation, email format & case-insensitive uniqueness checks, contact number validation, and password confirmation. Self-registration always creates a `Citizen`.
+2. **Login / Logout**: Email + password authentication, safe `next` redirect validation, and POST-only logout.
+3. **Role-Based Dashboards**: Separate dashboards for `Admin`, `Editor`, and `Citizen` with view-level `@role_required` access checks.
+4. **User Profile**: Authenticated users view and edit only their own profile (`/profile/` and `/profile/edit/`).
 
-## User Roles
+### Core Feature: Politician Profiles (Project Development 2 & 3 – Hardened)
+Authenticated users browse, search, and filter verified profiles of the President, Vice President, and Senators of the 20th Congress. Editors and Admins maintain profiles, multiple terms of office, and political parties.
 
-| Role | How it is assigned | Dashboard |
-|---|---|---|
-| Admin | Created with `createsuperuser`, or set by an Admin in Django admin | `/dashboard/admin/` |
-| Editor | Created or promoted by an Admin in Django admin | `/dashboard/editor/` |
-| Citizen | Default role for everyone who registers | `/dashboard/citizen/` |
+| Role | Access |
+|---|---|
+| Anonymous Visitor | Redirected to Login on all core views |
+| Citizen | Browse directory, search by name/party, filter by office level, view full profile & term history (read-only) |
+| Editor | Citizen access + create profiles, manage political parties, and edit/delete **only profiles they created** (accessing another Editor's record returns `403`) |
+| Admin | Full Editor access across **all** politician profiles + user/role management in Django Admin |
 
-Self-registration always creates a Citizen. Users cannot change their own role.
+### Hardening Highlights (Project Development 3)
+- **Validation & Business Rules**: Constitutional minimum age checks (40 for President/Vice President, 35 for Senator), 6-year maximum term length, non-overlapping terms per politician, single-holder executive office conflict checks, image MIME/extension + 2 MB size checks, and custom `400`, `403`, `404`, and `500` error pages.
+- **Security & Access Control**: `@login_required` and `@role_required` enforced in views, HTTP method decorators (`@require_GET`, `@require_POST`, `@require_http_methods`), creator-ownership (`403`) anti-IDOR checks, CSRF protection on every POST form, zero raw SQL or `|safe`, and `.env`-driven `SECRET_KEY` / `DEBUG` / `ALLOWED_HOSTS`.
+- **Data Integrity**: Database `UniqueConstraint` and `CheckConstraint` rules, purposeful `on_delete` behaviors (`CASCADE`, `PROTECT`, `SET_NULL`), `transaction.atomic()` around multi-step saves/deletes, `select_related` / `prefetch_related` query optimization, and POST-only confirmation pages before deletion.
 
 ## Setup
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/Klaro-Cabatingan-Ricksmer-G1.git
+git clone https://github.com/Ricksmer/Klaro-Cabatingan-Ricksmer-G1.git
 cd Klaro-Cabatingan-Ricksmer-G1
 ```
 
@@ -48,7 +54,7 @@ python -m venv venv
 venv\Scripts\Activate.ps1
 # Windows (cmd)
 venv\Scripts\activate
-# Mac/Linux
+# macOS / Linux
 source venv/bin/activate
 ```
 
@@ -60,11 +66,12 @@ pip install -r requirements.txt
 
 ### 4. Configure environment variables
 
-Copy `.env.example` to `.env` (in the same folder as `manage.py`) and fill in your values:
+Copy `.env.example` to `.env` (in the same directory as `manage.py`) and fill in your Supabase PostgreSQL values:
 
-```
+```env
 SECRET_KEY=
 DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
 DB_NAME=postgres
 DB_USER=
 DB_PASSWORD=
@@ -72,7 +79,7 @@ DB_HOST=
 DB_PORT=5432
 ```
 
-Get the database values from your Supabase project: click **Connect**, choose the **Session pooler** connection string, and split it into the keys above. Generate a secret key with:
+Generate a `SECRET_KEY` with:
 
 ```bash
 python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
@@ -80,11 +87,12 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 
 `.env` is listed in `.gitignore` and must never be committed.
 
-### 5. Apply migrations and create an admin
+### 5. Apply migrations and load official profiles
 
 ```bash
 python manage.py migrate
 python manage.py createsuperuser
+python manage.py load_politicians
 ```
 
 ### 6. Run the development server
@@ -95,52 +103,38 @@ python manage.py runserver
 
 Open http://127.0.0.1:8000/.
 
-## Creating Editors
+## Running Automated Tests
 
-1. Log in at http://127.0.0.1:8000/admin/ with the superuser account.
-2. Open **Users**, then **Add user**.
-3. Enter a username, email, role (`editor`) and password.
+Klaro includes 21 automated Django test cases (`16` core feature tests in `politicians/tests.py` and `5` standard account feature tests in `accounts/tests.py`) covering valid/invalid inputs, constitutional & term business rules, login enforcement, role isolation, creator-ownership (`403`) protection, custom `404` handling, and seed integrity.
+
+Run the entire test suite with:
+
+```bash
+python manage.py test
+```
+
+For verbose per-test output (recommended for screenshots/verification):
+
+```bash
+python manage.py test -v 2
+```
+
+To run only the core feature tests:
+
+```bash
+python manage.py test politicians -v 2
+```
 
 ## Project Structure
 
 ```
 Klaro-Cabatingan-Ricksmer-G1/
-├── accounts/          # custom User model, forms, views, URLs, role decorator
-├── config/            # Django project settings and root URLs
-├── templates/
-│   ├── base.html
-│   ├── _form_fields.html
-│   ├── accounts/      # register, login, profile, profile edit
-│   └── dashboards/    # admin, editor, citizen
+├── accounts/          # Custom User model, auth/profile forms, views, role decorator, tests
+├── politicians/       # Politician/Party/Position/TermOfOffice models, formset, views, seed command, tests
+├── config/            # Django settings, root URLs, custom error views
+├── templates/         # Shared layout, custom 400/403/404/500 pages, account & politician templates
+├── docs/              # Increment reports (PD2, PD3)
 ├── manage.py
 ├── requirements.txt
 └── .env.example
 ```
-
-## Notes
-
-- SQLite is not used. The project requires PostgreSQL (Supabase).
-- Uploaded profile photos are stored in a local `media/` folder, which is excluded from Git.
-
-
-## Core Feature: Politician Profiles (Project Development 2)
-
-Editors and Admins maintain profiles of the President, Vice President and senators. Each profile stores the name, position, term of office, party (blank for independents), birth date, biography and an optional photo. Visitors and Citizens can browse the directory, search by name or party, filter by office level and open a full profile page.
-
-| Role | Access |
-|---|---|
-| Visitor / Citizen | Browse directory, search, filter, view profile details (read-only) |
-| Editor | Everything above, plus add, edit and delete profiles (Manage profiles) |
-| Admin | Same as Editor, plus manage users and lookup data in Django admin |
-
-**Models:** `Politician`, `Party`, `Position`, `TermOfOffice` (see `politicians/models.py`). Each profile records its creator with a ForeignKey to `User`.
-
-**Setup for this feature**
-1. Install dependencies and configure `.env` as described above, then run `python manage.py migrate`. This creates the tables and the three positions (President, Vice President, Senator).
-2. Create an Admin with `python manage.py createsuperuser`, and an Editor in `/admin/` (role `editor`).
-3. Log in as the Editor, open **Manage profiles** and add politicians. Records are stored in Supabase.
-4. Browse the public directory at `/politicians/`.
-
-**Branching:** `main` (stable), `develop` (integration), and `feature/*` branches merged through pull requests: `feature/politician-editor-crud`, `feature/politician-directory`, `feature/ui-redesign`.
-
-**Documentation:** the Project Development 2 completion report is in `docs/Klaro-Cabatingan-Ricksmer-G1-PD2.pdf`.
