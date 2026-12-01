@@ -33,5 +33,14 @@ class User(AbstractUser):
         }
         return reverse(names[self.role])
 
+    @property
+    def has_profile_photo(self):
+        if not self.profile_photo or not self.profile_photo.name:
+            return False
+        try:
+            return self.profile_photo.storage.exists(self.profile_photo.name)
+        except OSError:
+            return False
+
     def __str__(self):
         return self.username

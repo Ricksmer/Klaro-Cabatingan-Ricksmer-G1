@@ -2,6 +2,24 @@
 {% block title %}{{ title }} | Klaro{% endblock %}
 {% block nav_politicians %}active{% endblock %}
 {% block nav_politicians_editor %}active{% endblock %}
+{% block extra_head %}
+<style>
+  .terms-section { margin-top:var(--space-6); padding-top:var(--space-5); border-top:1px solid var(--line); }
+  .terms-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:var(--space-4); }
+  .term-row {
+    padding:var(--space-4);
+    margin-bottom:var(--space-4);
+    border:1px solid var(--line);
+    border-radius:var(--radius-sm);
+    background:color-mix(in srgb,var(--cream) 45%,var(--paper));
+  }
+  .term-grid { display:grid; grid-template-columns:minmax(160px,1.4fr) 1fr 1fr; gap:var(--space-3); }
+  .term-grid .field { margin-bottom:0; }
+  .term-delete { display:inline-flex; align-items:center; gap:.45rem; margin-top:.75rem; color:var(--red); font-size:.88rem; font-weight:700; }
+  .term-delete input { width:auto; min-height:auto; margin:0; }
+  @media (max-width:640px) { .term-grid { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
 {% block content %}
 <div class="page-heading">
   <div><p class="eyebrow">Directory</p><h1>{{ title }}</h1></div>
@@ -10,10 +28,99 @@
   <form method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
     {% include '_form_fields.html' %}
+
+    <section class="terms-section" aria-labelledby="terms-heading">
+      <div class="terms-header">
+        <div>
+          <h2 id="terms-heading">Terms of office</h2>
+          <small style="color:var(--muted);">Record one or more terms held by this official (up to 6 years each).</small>
+        </div>
+        <button type="button" class="btn secondary" id="add-term-btn">
+          <i data-lucide="plus" aria-hidden="true"></i>Add term
+        </button>
+      </div>
+
+      {{ term_formset.management_form }}
+      {% if term_formset.non_form_errors %}
+        <div class="alert error" role="alert">
+          <i data-lucide="circle-alert" aria-hidden="true"></i>
+          <span>{{ term_formset.non_form_errors }}</span>
+        </div>
+      {% endif %}
+
+      <div id="term-rows">
+        {% for tform in term_formset %}
+          <div class="term-row">
+            {% for hidden in tform.hidden_fields %}{{ hidden }}{% endfor %}
+            {% if tform.non_field_errors %}
+              <p class="err" style="margin-bottom:.5rem;">{{ tform.non_field_errors|striptags }}</p>
+            {% endif %}
+            <div class="term-grid">
+              <div class="field{% if tform.position.errors %} has-error{% endif %}">
+                <label for="{{ tform.position.id_for_label }}">{{ tform.position.label }}</label>
+                {{ tform.position }}
+                {% for error in tform.position.errors %}<p class="err">{{ error }}</p>{% endfor %}
+              </div>
+              <div class="field{% if tform.start_year.errors %} has-error{% endif %}">
+                <label for="{{ tform.start_year.id_for_label }}">{{ tform.start_year.label }}</label>
+                {{ tform.start_year }}
+                {% for error in tform.start_year.errors %}<p class="err">{{ error }}</p>{% endfor %}
+              </div>
+              <div class="field{% if tform.end_year.errors %} has-error{% endif %}">
+                <label for="{{ tform.end_year.id_for_label }}">{{ tform.end_year.label }}</label>
+                {{ tform.end_year }}
+                {% for error in tform.end_year.errors %}<p class="err">{{ error }}</p>{% endfor %}
+              </div>
+            </div>
+            {% if tform.instance.pk and term_formset.can_delete %}
+              <label class="term-delete" for="{{ tform.DELETE.id_for_label }}">
+                {{ tform.DELETE }} Remove this term on save
+              </label>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <template id="empty-term-template">
+        <div class="term-row">
+          {% for hidden in term_formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+          <div class="term-grid">
+            <div class="field">
+              <label for="{{ term_formset.empty_form.position.id_for_label }}">{{ term_formset.empty_form.position.label }}</label>
+              {{ term_formset.empty_form.position }}
+            </div>
+            <div class="field">
+              <label for="{{ term_formset.empty_form.start_year.id_for_label }}">{{ term_formset.empty_form.start_year.label }}</label>
+              {{ term_formset.empty_form.start_year }}
+            </div>
+            <div class="field">
+              <label for="{{ term_formset.empty_form.end_year.id_for_label }}">{{ term_formset.empty_form.end_year.label }}</label>
+              {{ term_formset.empty_form.end_year }}
+            </div>
+          </div>
+        </div>
+      </template>
+    </section>
+
     <div class="form-actions">
       <button type="submit" class="btn"><i data-lucide="save" aria-hidden="true"></i>Save profile</button>
       <a class="btn secondary" href="{% url 'politicians:manage' %}"><i data-lucide="x" aria-hidden="true"></i>Cancel</a>
     </div>
   </form>
 </div>
+<script>
+  (function () {
+    const addBtn = document.getElementById('add-term-btn');
+    const container = document.getElementById('term-rows');
+    const tmpl = document.getElementById('empty-term-template');
+    const totalInput = document.getElementById('id_terms-TOTAL_FORMS');
+    if (!addBtn || !container || !tmpl || !totalInput) return;
+    addBtn.addEventListener('click', function () {
+      const idx = parseInt(totalInput.value, 10);
+      const html = tmpl.innerHTML.replace(/__prefix__/g, idx);
+      container.insertAdjacentHTML('beforeend', html);
+      totalInput.value = idx + 1;
+    });
+  })();
+</script>
 {% endblock %}

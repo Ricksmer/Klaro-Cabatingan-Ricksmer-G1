@@ -46,6 +46,15 @@ class Politician(models.Model):
         return f'{self.first_name} {self.last_name}'
 
     @property
+    def has_photo(self):
+        if not self.photo or not self.photo.name:
+            return False
+        try:
+            return self.photo.storage.exists(self.photo.name)
+        except OSError:
+            return False
+
+    @property
     def current_term(self):
         terms = list(self.terms.all())  # uses prefetch cache when available
         return terms[0] if terms else None
