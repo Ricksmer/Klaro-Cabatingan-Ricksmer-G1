@@ -1,7 +1,10 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.decorators import role_required
 from accounts.models import User
@@ -14,6 +17,15 @@ MAX_SEARCH_LENGTH = 100
 MAX_SEARCH_WORDS = 5
 
 
+def _require_politician_owner_or_admin(user, politician):
+    """Admins can manage all profiles; Editors can only edit/delete records they created."""
+    if user.role == User.Role.ADMIN:
+        return
+    if politician.created_by_id != user.id:
+        raise PermissionDenied('You can only modify politician profiles that you created.')
+
+
+@require_GET
 @role_required(*EDITOR_ROLES)
 def manage_list(request):
     politicians = (
@@ -23,6 +35,7 @@ def manage_list(request):
     return render(request, 'politicians/manage_list.html', {'politicians': politicians})
 
 
+@require_http_methods(['GET', 'POST'])
 @role_required(*EDITOR_ROLES)
 def politician_create(request):
     if request.method == 'POST':
@@ -54,9 +67,11 @@ def politician_create(request):
     })
 
 
+@require_http_methods(['GET', 'POST'])
 @role_required(*EDITOR_ROLES)
 def politician_edit(request, pk):
     politician = get_object_or_404(Politician, pk=pk)
+    _require_politician_owner_or_admin(request.user, politician)
     if request.method == 'POST':
         form = PoliticianForm(request.POST, request.FILES, instance=politician)
         form_valid = form.is_valid()
@@ -86,9 +101,11 @@ def politician_edit(request, pk):
     })
 
 
+@require_http_methods(['GET', 'POST'])
 @role_required(*EDITOR_ROLES)
 def politician_delete(request, pk):
     politician = get_object_or_404(Politician, pk=pk)
+    _require_politician_owner_or_admin(request.user, politician)
     if request.method == 'POST':
         name = politician.full_name
         photo = politician.photo
@@ -103,12 +120,14 @@ def politician_delete(request, pk):
 
 # ---- Party management (Editor & Admin) ----
 
+@require_GET
 @role_required(*EDITOR_ROLES)
 def party_list(request):
     parties = Party.objects.annotate(member_count=Count('politicians')).order_by('name')
     return render(request, 'politicians/party_list.html', {'parties': parties})
 
 
+@require_http_methods(['GET', 'POST'])
 @role_required(*EDITOR_ROLES)
 def party_create(request):
     if request.method == 'POST':
@@ -126,6 +145,7 @@ def party_create(request):
     })
 
 
+@require_http_methods(['GET', 'POST'])
 @role_required(*EDITOR_ROLES)
 def party_edit(request, pk):
     party = get_object_or_404(Party, pk=pk)
@@ -144,6 +164,7 @@ def party_edit(request, pk):
     })
 
 
+@require_http_methods(['GET', 'POST'])
 @role_required(*EDITOR_ROLES)
 def party_delete(request, pk):
     party = get_object_or_404(
@@ -159,8 +180,10 @@ def party_delete(request, pk):
     return render(request, 'politicians/party_confirm_delete.html', {'party': party})
 
 
-# ---- Read-only views ----
+# ---- Authenticated directory & detail views ----
 
+@require_GET
+@login_required
 def directory(request):
     q = request.GET.get('q', '').strip()[:MAX_SEARCH_LENGTH]
     position_id = request.GET.get('position', '').strip()
@@ -200,6 +223,8 @@ def directory(request):
     })
 
 
+@require_GET
+@login_required
 def detail(request, pk):
     politician = get_object_or_404(
         Politician.objects.select_related('party', 'created_by').prefetch_related('terms__position'),
