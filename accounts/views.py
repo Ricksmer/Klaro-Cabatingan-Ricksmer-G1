@@ -1,21 +1,24 @@
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .decorators import role_required
 from .forms import EmailLoginForm, ProfileForm, RegisterForm
 from .models import User
 
 
+@require_GET
 def home(request):
     if request.user.is_authenticated:
         return redirect(request.user.get_dashboard_url())
     return redirect('accounts:login')
 
 
+@require_http_methods(['GET', 'POST'])
 def register_view(request):
     if request.user.is_authenticated:
         return redirect(request.user.get_dashboard_url())
@@ -32,6 +35,7 @@ def register_view(request):
     return render(request, 'accounts/register.html', {'form': form})
 
 
+@require_http_methods(['GET', 'POST'])
 def login_view(request):
     if request.user.is_authenticated:
         return redirect(request.user.get_dashboard_url())
@@ -62,22 +66,25 @@ def logout_view(request):
 
 # ---- Role-based dashboards ----
 
+@require_GET
 @role_required(User.Role.ADMIN)
 def admin_dashboard(request):
-    context = {
-        'total_users': User.objects.count(),
-        'admin_count': User.objects.filter(role=User.Role.ADMIN).count(),
-        'editor_count': User.objects.filter(role=User.Role.EDITOR).count(),
-        'citizen_count': User.objects.filter(role=User.Role.CITIZEN).count(),
-    }
+    context = User.objects.aggregate(
+        total_users=Count('id'),
+        admin_count=Count('id', filter=Q(role=User.Role.ADMIN)),
+        editor_count=Count('id', filter=Q(role=User.Role.EDITOR)),
+        citizen_count=Count('id', filter=Q(role=User.Role.CITIZEN)),
+    )
     return render(request, 'dashboards/admin.html', context)
 
 
+@require_GET
 @role_required(User.Role.EDITOR)
 def editor_dashboard(request):
     return render(request, 'dashboards/editor.html')
 
 
+@require_GET
 @role_required(User.Role.CITIZEN)
 def citizen_dashboard(request):
     return render(request, 'dashboards/citizen.html')
@@ -85,11 +92,13 @@ def citizen_dashboard(request):
 
 # ---- Profile (always the logged-in user's own; no ID in the URL) ----
 
+@require_GET
 @login_required
 def profile_view(request):
     return render(request, 'accounts/profile.html')
 
 
+@require_http_methods(['GET', 'POST'])
 @login_required
 def profile_edit(request):
     if request.method == 'POST':

@@ -5,28 +5,37 @@
 {% block content %}
 <div class="page-heading">
   <div><p class="eyebrow">Directory</p><h1>Politician profiles</h1></div>
-  <a class="btn" href="{% url 'politicians:add' %}"><i data-lucide="plus" aria-hidden="true"></i>Add politician</a>
+  <div class="form-actions" style="margin-top:0;">
+    <a class="btn secondary" href="{% url 'politicians:party_list' %}"><i data-lucide="flag" aria-hidden="true"></i>Manage parties</a>
+    <a class="btn" href="{% url 'politicians:add' %}"><i data-lucide="plus" aria-hidden="true"></i>Add politician</a>
+  </div>
 </div>
 <div class="card">
   {% if politicians %}
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>Name</th><th>Position</th><th>Term</th><th>Party</th><th>Added by</th><th>Actions</th></tr>
+        <tr><th>Name</th><th>Position</th><th>Terms</th><th>Party</th><th>Added by</th><th>Actions</th></tr>
       </thead>
       <tbody>
       {% for p in politicians %}
-        {% with term=p.current_term %}
+        {% with term=p.current_term total_terms=p.terms.all|length %}
         <tr>
           <td>{{ p.full_name }}</td>
           <td>{{ term.position.name|default:"—" }}</td>
-          <td>{% if term %}{{ term.start_year }}–{{ term.end_year }}{% else %}—{% endif %}</td>
+          <td>
+            {% if term %}
+              {{ term.start_year }}–{{ term.end_year }}{% if total_terms > 1 %} <small style="color:var(--muted);">({{ total_terms }} terms)</small>{% endif %}
+            {% else %}—{% endif %}
+          </td>
           <td>{{ p.party.name|default:"Independent" }}</td>
           <td>{{ p.created_by.username|default:"—" }}</td>
           <td><div class="row-actions">
             <a href="{% url 'politicians:detail' p.pk %}"><i data-lucide="eye" aria-hidden="true"></i>View</a>
-            <a href="{% url 'politicians:edit' p.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit</a>
-            <a class="danger-link" href="{% url 'politicians:delete' p.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+            {% if user.role == 'admin' or p.created_by_id == user.id %}
+              <a href="{% url 'politicians:edit' p.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit</a>
+              <a class="danger-link" href="{% url 'politicians:delete' p.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+            {% endif %}
           </div>
           </td>
         </tr>

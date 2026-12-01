@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Manage Parties | Klaro{% endblock %}
+{% block nav_politicians %}active{% endblock %}
+{% block nav_politicians_editor %}active{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'politicians:manage' %}"><i data-lucide="arrow-left" aria-hidden="true"></i>Back to profiles</a>
+<div class="page-heading">
+  <div><p class="eyebrow">Directory</p><h1>Political parties</h1></div>
+  <a class="btn" href="{% url 'politicians:party_add' %}"><i data-lucide="plus" aria-hidden="true"></i>Add party</a>
+</div>
+<div class="card">
+  {% if parties %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Party name</th><th>Abbreviation</th><th>Profiles</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for party in parties %}
+        <tr>
+          <td>{{ party.name }}</td>
+          <td>{{ party.abbreviation|default:"—" }}</td>
+          <td>{{ party.member_count }}</td>
+          <td>
+            <div class="row-actions">
+              <a href="{% url 'politicians:party_edit' party.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit</a>
+              <a class="danger-link" href="{% url 'politicians:party_delete' party.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state-inner">
+        <span class="empty-state-icon"><i data-lucide="flag" aria-hidden="true"></i></span>
+        <h2>No parties recorded yet</h2>
+        <p>Add a political party or create one while adding a politician profile.</p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

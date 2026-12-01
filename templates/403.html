@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Access Denied (403) | Klaro{% endblock %}
+{% block content %}
+<div class="card narrow" style="text-align:center;">
+  <span class="empty-state-icon" style="background:var(--red-soft);color:var(--red);"><i data-lucide="shield-alert" aria-hidden="true"></i></span>
+  <p class="eyebrow" style="justify-content:center;">Error 403</p>
+  <h1 style="font-size:2rem;margin-bottom:.75rem;">Access denied</h1>
+  <p style="color:var(--muted);margin:0 0 1.5rem;">You do not have permission to view or modify this record.</p>
+  <div class="form-actions" style="justify-content:center;">
+    <a class="btn" href="{% url 'accounts:home' %}"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Back to dashboard</a>
+    <a class="btn secondary" href="{% url 'politicians:directory' %}"><i data-lucide="library" aria-hidden="true"></i>Open directory</a>
+  </div>
+</div>
+{% endblock %}

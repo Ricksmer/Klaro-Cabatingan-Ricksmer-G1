@@ -9,7 +9,7 @@
 <div class="card">
   <div class="profile-layout">
     <aside class="profile-aside">
-    {% if user.profile_photo %}
+    {% if user.has_profile_photo %}
       <img class="avatar" src="{{ user.profile_photo.url }}" alt="Profile photo">
     {% else %}
       <div class="avatar">{{ user.username|slice:":1"|upper }}</div>
