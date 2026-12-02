@@ -8,13 +8,21 @@
 <div class="card">
   <div class="action-grid">
     <a class="action-card" href="{% url 'politicians:directory' %}">
-      <div><span class="action-icon"><i data-lucide="library" aria-hidden="true"></i></span><h3>Politician directory</h3><p>Explore public officials, positions, parties, and terms.</p></div>
+      <div><span class="action-icon"><i data-lucide="library" aria-hidden="true"></i></span><h3>Politician directory</h3><p>Explore verified profiles of the President, Vice President, and Senators.</p></div>
       <span class="action-link">Open directory<i data-lucide="arrow-right" aria-hidden="true"></i></span>
     </a>
-    <div class="action-card">
-      <div><span class="action-icon"><i data-lucide="book-open" aria-hidden="true"></i></span><h3>Civic dictionary</h3><p>Learn the terms and institutions that shape public life.</p></div>
-      <span class="action-link">Coming soon</span>
-    </div>
+    <a class="action-card" href="{% url 'civic:article_list' %}">
+      <div><span class="action-icon"><i data-lucide="newspaper" aria-hidden="true"></i></span><h3>Source-cited news</h3><p>Read governance updates traced directly to their original references.</p></div>
+      <span class="action-link">Read news<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a class="action-card" href="{% url 'civic:dictionary_list' %}">
+      <div><span class="action-icon"><i data-lucide="book-open" aria-hidden="true"></i></span><h3>Civic dictionary</h3><p>Look up plain-language explanations of legislative and constitutional terms.</p></div>
+      <span class="action-link">Browse dictionary<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a class="action-card" href="{% url 'civic:claim_list' %}">
+      <div><span class="action-icon"><i data-lucide="scale" aria-hidden="true"></i></span><h3>Claim comparison</h3><p>Compare public statements beside supporting and conflicting sources.</p></div>
+      <span class="action-link">Compare claims<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+    </a>
   </div>
 </div>
 {% endblock %}

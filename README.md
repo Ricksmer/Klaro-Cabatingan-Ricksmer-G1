@@ -22,14 +22,21 @@ Klaro is a web-based political information and civic literacy system for Filipin
 4. **User Profile**: Authenticated users view and edit only their own profile (`/profile/` and `/profile/edit/`).
 
 ### Core Feature: Politician Profiles (Project Development 2 & 3 – Hardened)
-Authenticated users browse, search, and filter verified profiles of the President, Vice President, and Senators of the 20th Congress. Editors and Admins maintain profiles, multiple terms of office, and political parties.
+Authenticated users browse, search, and filter verified profiles of the President, Vice President, and Senators of the 20th Congress. Editors and Admins maintain profiles, multiple terms of office, political parties, content status (`DRAFT`/`PUBLISHED`/`FLAGGED`), and verified source links.
 
 | Role | Access |
 |---|---|
 | Anonymous Visitor | Redirected to Login on all core views |
-| Citizen | Browse directory, search by name/party, filter by office level, view full profile & term history (read-only) |
-| Editor | Citizen access + create profiles, manage political parties, and edit/delete **only profiles they created** (accessing another Editor's record returns `403`) |
-| Admin | Full Editor access across **all** politician profiles + user/role management in Django Admin |
+| Citizen | Browse published directory/news/dictionary/claims, search & filter, view full profile & term history (read-only) |
+| Editor | Citizen access + create/manage sources, politicians, news entries, dictionary terms, and claim comparisons; edit/delete **only records they created** (`403` on others' records) |
+| Admin | Full Editor access across **all** records + summary reports dashboard + user/role management in Django Admin |
+
+### Final Increment Modules (SDD F-02 to F-07, F-10)
+- **Shared Sources (`F-05`)**: Reusable verified URLs (`UNIQUE(url)`) linked to politicians, news entries, and claims with `ON DELETE PROTECT` integrity (BR-13) and publish enforcement requiring ≥1 source (BR-11).
+- **Source-Cited News Entries (`F-03`, `F-06`)**: Editor/Admin CRUD, `DRAFT`/`PUBLISHED`/`FLAGGED` visibility rules (BR-18), and keyword search for citizens.
+- **Civic Dictionary (`F-04`, `F-06`)**: Plain-language glossary of Philippine civic and legislative terms with case-insensitive uniqueness (BR-19), alphabetical + keyword search, view-count tracking (BR-26), and a 50-term initial seed (`load_civic_data`).
+- **Claim Comparison (`F-07`)**: Side-by-side comparison placing a politician's public claim next to `SUPPORTS` and `CONFLICTS` sources without issuing a true/false verdict (BR-15, BR-16).
+- **Admin Summary Reports (`F-10`)**: Record counts per category, officials per position and party, and top most-viewed politician profiles and dictionary terms on the Admin dashboard.
 
 ### Hardening Highlights (Project Development 3)
 - **Validation & Business Rules**: Constitutional minimum age checks (40 for President/Vice President, 35 for Senator), 6-year maximum term length, non-overlapping terms per politician, single-holder executive office conflict checks, image MIME/extension + 2 MB size checks, and custom `400`, `403`, `404`, and `500` error pages.
@@ -87,12 +94,13 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 
 `.env` is listed in `.gitignore` and must never be committed.
 
-### 5. Apply migrations and load official profiles
+### 5. Apply migrations and load official profiles & civic data
 
 ```bash
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py load_politicians
+python manage.py load_civic_data
 ```
 
 ### 6. Run the development server
@@ -105,7 +113,7 @@ Open http://127.0.0.1:8000/.
 
 ## Running Automated Tests
 
-Klaro includes 21 automated Django test cases (`16` core feature tests in `politicians/tests.py` and `5` standard account feature tests in `accounts/tests.py`) covering valid/invalid inputs, constitutional & term business rules, login enforcement, role isolation, creator-ownership (`403`) protection, custom `404` handling, and seed integrity.
+Klaro includes 29 automated Django test cases (`16` core feature tests in `politicians/tests.py`, `8` civic module & summary report tests in `civic/tests.py`, and `5` standard account feature tests in `accounts/tests.py`) covering valid/invalid inputs, constitutional & term business rules, source-linking & claim-comparison constraints, login enforcement, role isolation, creator-ownership (`403`) protection, custom `404` handling, admin summary reports, and seed integrity.
 
 Run the entire test suite with:
 
@@ -119,10 +127,10 @@ For verbose per-test output (recommended for screenshots/verification):
 python manage.py test -v 2
 ```
 
-To run only the core feature tests:
+To run only the civic module tests:
 
 ```bash
-python manage.py test politicians -v 2
+python manage.py test civic -v 2
 ```
 
 ## Project Structure
@@ -131,9 +139,10 @@ python manage.py test politicians -v 2
 Klaro-Cabatingan-Ricksmer-G1/
 ├── accounts/          # Custom User model, auth/profile forms, views, role decorator, tests
 ├── politicians/       # Politician/Party/Position/TermOfOffice models, formset, views, seed command, tests
+├── civic/             # Source, Article, DictionaryTerm, Claim/ClaimSource models, views, seed command, tests
 ├── config/            # Django settings, root URLs, custom error views
-├── templates/         # Shared layout, custom 400/403/404/500 pages, account & politician templates
-├── docs/              # Increment reports (PD2, PD3)
+├── templates/         # Shared layout, custom 400/403/404/500 pages, account, politician & civic templates
+├── docs/              # SDD and increment progress reports (PD2, PD3, Final Increment)
 ├── manage.py
 ├── requirements.txt
 └── .env.example

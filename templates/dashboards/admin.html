@@ -4,11 +4,15 @@
 {% block content %}
 <div class="page-heading">
   <div>
-    <p class="eyebrow">Administration</p>
+    <p class="eyebrow">Administration &amp; Summary Reports</p>
     <h1>Welcome back, {{ user.first_name|default:user.username }}.</h1>
   </div>
 </div>
+
 <div class="card">
+  <div class="page-heading" style="margin-bottom:var(--space-4);">
+    <div><p class="eyebrow">Accounts</p><h2>Users by role</h2></div>
+  </div>
   <div class="grid">
     <div class="stat-card"><div class="stat-meta"><span class="stat-label">Total users</span><i data-lucide="users" aria-hidden="true"></i></div><strong>{{ total_users }}</strong></div>
     <div class="stat-card gold"><div class="stat-meta"><span class="stat-label">Administrators</span><i data-lucide="shield-check" aria-hidden="true"></i></div><strong>{{ admin_count }}</strong></div>
@@ -16,6 +20,100 @@
     <div class="stat-card gold"><div class="stat-meta"><span class="stat-label">Citizens</span><i data-lucide="contact-round" aria-hidden="true"></i></div><strong>{{ citizen_count }}</strong></div>
   </div>
 </div>
+
+<div class="card">
+  <div class="page-heading" style="margin-bottom:var(--space-4);">
+    <div><p class="eyebrow">Content inventory</p><h2>Records per category</h2></div>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+    <div class="stat-card"><div class="stat-meta"><span class="stat-label">Politicians</span><i data-lucide="landmark" aria-hidden="true"></i></div><strong>{{ politician_count }}</strong></div>
+    <div class="stat-card gold"><div class="stat-meta"><span class="stat-label">News entries</span><i data-lucide="newspaper" aria-hidden="true"></i></div><strong>{{ article_count }}</strong></div>
+    <div class="stat-card"><div class="stat-meta"><span class="stat-label">Dictionary terms</span><i data-lucide="book-open" aria-hidden="true"></i></div><strong>{{ term_count }}</strong></div>
+    <div class="stat-card gold"><div class="stat-meta"><span class="stat-label">Claims</span><i data-lucide="scale" aria-hidden="true"></i></div><strong>{{ claim_count }}</strong></div>
+    <div class="stat-card"><div class="stat-meta"><span class="stat-label">Verified sources</span><i data-lucide="link-2" aria-hidden="true"></i></div><strong>{{ source_count }}</strong></div>
+    <div class="stat-card gold"><div class="stat-meta"><span class="stat-label">Political parties</span><i data-lucide="flag" aria-hidden="true"></i></div><strong>{{ party_count }}</strong></div>
+  </div>
+</div>
+
+<div class="action-grid" style="margin-bottom:var(--space-5);">
+  <div class="card" style="margin-bottom:0;">
+    <p class="eyebrow">Coverage breakdown</p>
+    <h2 style="margin-bottom:var(--space-4);">Officials per position</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Position</th><th>Officials</th></tr></thead>
+        <tbody>
+          {% for pos in officials_by_position %}
+            <tr><td>{{ pos.name }}</td><td><strong>{{ pos.official_count }}</strong></td></tr>
+          {% empty %}
+            <tr><td colspan="2">No positions recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:0;">
+    <p class="eyebrow">Coverage breakdown</p>
+    <h2 style="margin-bottom:var(--space-4);">Officials per party</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Party</th><th>Officials</th></tr></thead>
+        <tbody>
+          {% for party in officials_by_party %}
+            <tr><td>{{ party.name }}</td><td><strong>{{ party.official_count }}</strong></td></tr>
+          {% endfor %}
+          <tr><td>Independent (no party)</td><td><strong>{{ independent_count }}</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="action-grid" style="margin-bottom:var(--space-5);">
+  <div class="card" style="margin-bottom:0;">
+    <p class="eyebrow">Platform engagement</p>
+    <h2 style="margin-bottom:var(--space-4);">Most viewed profiles</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Official</th><th>Party</th><th>Views</th></tr></thead>
+        <tbody>
+          {% for p in top_politicians %}
+            <tr>
+              <td><a href="{% url 'politicians:detail' p.pk %}">{{ p.full_name }}</a></td>
+              <td>{{ p.party.name|default:"Independent" }}</td>
+              <td><strong>{{ p.view_count }}</strong></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3">No profiles recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:0;">
+    <p class="eyebrow">Platform engagement</p>
+    <h2 style="margin-bottom:var(--space-4);">Most viewed dictionary terms</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Term</th><th>Status</th><th>Views</th></tr></thead>
+        <tbody>
+          {% for t in top_terms %}
+            <tr>
+              <td><a href="{% url 'civic:dictionary_detail' t.pk %}">{{ t.term }}</a></td>
+              <td><span class="status-badge status-{{ t.status|lower }}">{{ t.get_status_display }}</span></td>
+              <td><strong>{{ t.view_count }}</strong></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3">No dictionary terms recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <div class="card">
   <div class="page-heading">
     <div><p class="eyebrow">Workspace</p><h2>Administrative tools</h2></div>
@@ -30,6 +128,22 @@
     <a class="action-card" href="{% url 'politicians:manage' %}">
       <div><span class="action-icon"><i data-lucide="landmark" aria-hidden="true"></i></span><h3>Politician profiles</h3><p>Add, update, and maintain public official information.</p></div>
       <span class="action-link">Manage profiles<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a class="action-card" href="{% url 'civic:article_manage' %}">
+      <div><span class="action-icon"><i data-lucide="newspaper" aria-hidden="true"></i></span><h3>News entries</h3><p>Publish and update source-cited Philippine governance news.</p></div>
+      <span class="action-link">Manage news<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a class="action-card" href="{% url 'civic:dictionary_manage' %}">
+      <div><span class="action-icon"><i data-lucide="book-open" aria-hidden="true"></i></span><h3>Civic dictionary</h3><p>Maintain plain-language civic and legislative definitions.</p></div>
+      <span class="action-link">Manage terms<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a class="action-card" href="{% url 'civic:claim_manage' %}">
+      <div><span class="action-icon"><i data-lucide="scale" aria-hidden="true"></i></span><h3>Claim comparisons</h3><p>Link politician claims to supporting and conflicting references.</p></div>
+      <span class="action-link">Manage claims<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+    </a>
+    <a class="action-card" href="{% url 'civic:source_list' %}">
+      <div><span class="action-icon"><i data-lucide="link-2" aria-hidden="true"></i></span><h3>Verified sources</h3><p>Manage shared reference URLs across profiles, news, and claims.</p></div>
+      <span class="action-link">Manage sources<i data-lucide="arrow-right" aria-hidden="true"></i></span>
     </a>
   </div>
 </div>
