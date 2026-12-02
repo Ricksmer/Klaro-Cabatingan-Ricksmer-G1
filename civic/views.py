@@ -3,8 +3,11 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, F, ProtectedError, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_GET, require_http_methods
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from accounts.decorators import role_required
 from accounts.models import User
@@ -14,10 +17,11 @@ from .forms import (
     ArticleForm,
     ClaimForm,
     ClaimSourceFormSet,
+    CorrectionForm,
     DictionaryTermForm,
     SourceForm,
 )
-from .models import Article, Claim, ContentStatus, DictionaryTerm, Source
+from .models import Article, Bookmark, Claim, ContentStatus, Correction, DictionaryTerm, Source
 
 EDITOR_ROLES = (User.Role.EDITOR, User.Role.ADMIN)
 MAX_SEARCH_LENGTH = 100
@@ -134,7 +138,12 @@ def article_detail(request, pk):
     if request.user.role not in EDITOR_ROLES:
         qs = qs.filter(status=ContentStatus.PUBLISHED)
     article = get_object_or_404(qs, pk=pk)
-    return render(request, 'civic/article_detail.html', {'article': article})
+    is_bookmarked = Bookmark.objects.filter(user=request.user, article=article).exists()
+    return render(
+        request,
+        'civic/article_detail.html',
+        {'article': article, 'is_bookmarked': is_bookmarked},
+    )
 
 
 @require_GET
@@ -233,7 +242,12 @@ def dictionary_detail(request, pk):
     term = get_object_or_404(qs, pk=pk)
     DictionaryTerm.objects.filter(pk=term.pk).update(view_count=F('view_count') + 1)
     term.view_count += 1
-    return render(request, 'civic/dictionary_detail.html', {'term': term})
+    is_bookmarked = Bookmark.objects.filter(user=request.user, term=term).exists()
+    return render(
+        request,
+        'civic/dictionary_detail.html',
+        {'term': term, 'is_bookmarked': is_bookmarked},
+    )
 
 
 @require_GET
@@ -431,3 +445,175 @@ def claim_delete(request, pk):
         messages.success(request, 'Claim comparison record was deleted.')
         return redirect('civic:claim_manage')
     return render(request, 'civic/claim_confirm_delete.html', {'claim': claim})
+
+
+# ============================================================
+# F-09: Bookmarks (Saved Politicians, News Entries, Civic Terms)
+# ============================================================
+
+@require_GET
+@login_required
+def bookmark_list(request):
+    user_bookmarks = Bookmark.objects.filter(user=request.user).select_related(
+        'politician__party',
+        'article',
+        'term',
+    )
+    politician_bookmarks = [b for b in user_bookmarks if b.politician_id]
+    article_bookmarks = [b for b in user_bookmarks if b.article_id]
+    term_bookmarks = [b for b in user_bookmarks if b.term_id]
+    return render(
+        request,
+        'civic/bookmark_list.html',
+        {
+            'politician_bookmarks': politician_bookmarks,
+            'article_bookmarks': article_bookmarks,
+            'term_bookmarks': term_bookmarks,
+            'total_bookmarks': len(politician_bookmarks) + len(article_bookmarks) + len(term_bookmarks),
+        },
+    )
+
+
+@require_POST
+@login_required
+def bookmark_toggle(request, target_type, pk):
+    is_editor = request.user.role in EDITOR_ROLES
+
+    if target_type == 'politician':
+        qs = Politician.objects.all()
+        if not is_editor:
+            qs = qs.filter(status=Politician.Status.PUBLISHED)
+        target = get_object_or_404(qs, pk=pk)
+        lookup = {'user': request.user, 'politician': target}
+        label = target.full_name
+        fallback = ('politicians:detail', {'pk': target.pk})
+    elif target_type == 'article':
+        qs = Article.objects.all()
+        if not is_editor:
+            qs = qs.filter(status=ContentStatus.PUBLISHED)
+        target = get_object_or_404(qs, pk=pk)
+        lookup = {'user': request.user, 'article': target}
+        label = target.title
+        fallback = ('civic:article_detail', {'pk': target.pk})
+    elif target_type == 'term':
+        qs = DictionaryTerm.objects.all()
+        if not is_editor:
+            qs = qs.filter(status=ContentStatus.PUBLISHED)
+        target = get_object_or_404(qs, pk=pk)
+        lookup = {'user': request.user, 'term': target}
+        label = target.term
+        fallback = ('civic:dictionary_detail', {'pk': target.pk})
+    else:
+        raise Http404('Unknown bookmark target.')
+
+    with transaction.atomic():
+        existing = Bookmark.objects.filter(**lookup).first()
+        if existing:
+            existing.delete()
+            messages.success(request, f'Removed "{label}" from your bookmarks.')
+        else:
+            Bookmark.objects.create(**lookup)
+            messages.success(request, f'Saved "{label}" to your bookmarks.')
+
+    next_url = request.POST.get('next', '').strip()
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(next_url)
+    return redirect(fallback[0], **fallback[1])
+
+
+# ============================================================
+# F-08: Correction Submission (Editor) & Review Queue (Admin)
+# ============================================================
+
+@require_GET
+@role_required(*EDITOR_ROLES)
+def correction_list(request):
+    status_filter = request.GET.get('status', '').strip().upper()
+    corrections = Correction.objects.select_related(
+        'politician',
+        'article',
+        'term',
+        'claim__politician',
+        'submitted_by',
+        'reviewed_by',
+    )
+    if request.user.role == User.Role.EDITOR:
+        corrections = corrections.filter(submitted_by=request.user)
+    if status_filter in (
+        Correction.ReviewStatus.PENDING,
+        Correction.ReviewStatus.APPROVED,
+        Correction.ReviewStatus.REJECTED,
+    ):
+        corrections = corrections.filter(status=status_filter)
+
+    return render(
+        request,
+        'civic/correction_list.html',
+        {
+            'corrections': corrections,
+            'selected_status': status_filter,
+        },
+    )
+
+
+@require_http_methods(['GET', 'POST'])
+@role_required(User.Role.EDITOR)
+def correction_create(request):
+    """BR-23: Only Content Editors can submit corrections."""
+    initial = {}
+    for field in ('politician', 'article', 'term', 'claim'):
+        val = request.GET.get(field, '').strip()
+        if val.isdigit():
+            initial[field] = int(val)
+
+    if request.method == 'POST':
+        form = CorrectionForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                correction = form.save(commit=False)
+                correction.submitted_by = request.user
+                correction.status = Correction.ReviewStatus.PENDING
+                correction.save()
+            messages.success(
+                request,
+                f'Correction #{correction.pk} submitted for Administrator review.',
+            )
+            return redirect('civic:correction_list')
+        messages.error(request, 'Please fix the errors below.')
+    else:
+        form = CorrectionForm(initial=initial)
+
+    return render(
+        request,
+        'civic/correction_form.html',
+        {'form': form, 'title': 'Submit correction'},
+    )
+
+
+@require_POST
+@role_required(User.Role.ADMIN)
+def correction_review(request, pk):
+    """BR-24 & BR-25: Only Administrators can review and mark APPROVED or REJECTED."""
+    correction = get_object_or_404(Correction, pk=pk)
+    if correction.status != Correction.ReviewStatus.PENDING:
+        messages.error(request, f'Correction #{correction.pk} has already been reviewed.')
+        return redirect('civic:correction_list')
+
+    decision = request.POST.get('decision', '').strip().upper()
+    if decision not in (Correction.ReviewStatus.APPROVED, Correction.ReviewStatus.REJECTED):
+        messages.error(request, 'Invalid review decision. Choose Approved or Rejected.')
+        return redirect('civic:correction_list')
+
+    with transaction.atomic():
+        correction.status = decision
+        correction.reviewed_by = request.user
+        correction.reviewed_at = timezone.now()
+        correction.save(update_fields=['status', 'reviewed_by', 'reviewed_at'])
+
+    messages.success(
+        request,
+        f'Correction #{correction.pk} marked as {correction.get_status_display()}.',
+    )
+    return redirect('civic:correction_list')

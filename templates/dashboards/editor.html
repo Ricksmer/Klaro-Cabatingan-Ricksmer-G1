@@ -27,10 +27,10 @@
       <div><span class="action-icon"><i data-lucide="link-2" aria-hidden="true"></i></span><h3>Verified sources</h3><p>Maintain reusable official URLs linked across records.</p></div>
       <span class="action-link">Manage sources<i data-lucide="arrow-right" aria-hidden="true"></i></span>
     </a>
-    <div class="action-card">
-      <div><span class="action-icon"><i data-lucide="inbox" aria-hidden="true"></i></span><h3>Correction queue</h3><p>Formal editor-to-admin correction review workflow planned for the next release.</p></div>
-      <span class="action-link">Coming soon</span>
-    </div>
+    <a class="action-card" href="{% url 'civic:correction_list' %}">
+      <div><span class="action-icon"><i data-lucide="inbox" aria-hidden="true"></i></span><h3>Correction queue</h3><p>Submit corrections for Administrator review and track status ({{ my_pending_corrections }} pending).</p></div>
+      <span class="action-link">Open correction queue<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+    </a>
   </div>
 </div>
 {% endblock %}

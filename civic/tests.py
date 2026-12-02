@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.core.management import call_command
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
@@ -10,9 +11,11 @@ from politicians.models import Party, Politician, Position, TermOfOffice
 from .models import (
     Article,
     ArticleSource,
+    Bookmark,
     Claim,
     ClaimSource,
     ContentStatus,
+    Correction,
     DictionaryTerm,
     PoliticianSource,
     Source,
@@ -354,3 +357,134 @@ class CivicFeatureTests(TestCase):
         self.assertContains(res, 'Most viewed profiles')
         self.assertContains(res, 'Most viewed dictionary terms')
         self.assertContains(res, 'Veto')
+        self.assertContains(res, 'Correction review queue')
+
+    # 9. F-09 & BR-20/BR-21: Bookmarks toggle, list, single-target & uniqueness constraints
+    def test_bookmarks_toggle_and_constraints(self):
+        article = Article.objects.create(
+            title='Bookmarkable Governance Update',
+            summary='Published news summary verified with official sources for citizen bookmarking.',
+            status=ContentStatus.PUBLISHED,
+            created_by=self.editor_a,
+        )
+        term = DictionaryTerm.objects.create(
+            term='Plenary Session',
+            definition='A formal sitting of the entire membership of the Senate or House.',
+            status=ContentStatus.PUBLISHED,
+            created_by=self.editor_a,
+        )
+        draft_article = Article.objects.create(
+            title='Hidden Draft Entry',
+            summary='Unpublished draft entry that citizens must not be able to bookmark.',
+            status=ContentStatus.DRAFT,
+            created_by=self.editor_a,
+        )
+
+        self.client.force_login(self.citizen)
+        # Bookmark politician, article, and term
+        self.assertEqual(
+            self.client.post(reverse('civic:bookmark_toggle', args=['politician', self.politician.pk])).status_code,
+            302,
+        )
+        self.assertEqual(
+            self.client.post(reverse('civic:bookmark_toggle', args=['article', article.pk])).status_code,
+            302,
+        )
+        self.assertEqual(
+            self.client.post(reverse('civic:bookmark_toggle', args=['term', term.pk])).status_code,
+            302,
+        )
+        self.assertEqual(Bookmark.objects.filter(user=self.citizen).count(), 3)
+
+        bm_res = self.client.get(reverse('civic:bookmark_list'))
+        self.assertEqual(bm_res.status_code, 200)
+        self.assertContains(bm_res, self.politician.full_name)
+        self.assertContains(bm_res, 'Bookmarkable Governance Update')
+        self.assertContains(bm_res, 'Plenary Session')
+
+        # Citizens cannot bookmark DRAFT items (BR-18)
+        self.assertEqual(
+            self.client.post(reverse('civic:bookmark_toggle', args=['article', draft_article.pk])).status_code,
+            404,
+        )
+
+        # DB constraint checks (BR-20 single target, BR-21 uniqueness)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Bookmark.objects.create(user=self.citizen, politician=self.politician, article=article)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Bookmark.objects.create(user=self.citizen, politician=self.politician)
+
+        # Toggling again removes bookmark
+        self.client.post(reverse('civic:bookmark_toggle', args=['politician', self.politician.pk]))
+        self.assertEqual(Bookmark.objects.filter(user=self.citizen).count(), 2)
+
+    # 10. F-08 & BR-22/BR-23/BR-24/BR-25: Editor submits correction, Admin approves/rejects
+    def test_correction_submission_and_admin_review_workflow(self):
+        # Citizen and Admin cannot submit corrections (BR-23: Editors only)
+        self.client.force_login(self.citizen)
+        self.assertRedirects(
+            self.client.get(reverse('civic:correction_submit')),
+            reverse('accounts:citizen_dashboard'),
+        )
+        self.client.force_login(self.admin)
+        self.assertRedirects(
+            self.client.get(reverse('civic:correction_submit')),
+            reverse('accounts:admin_dashboard'),
+        )
+
+        # Editor submitting with 0 targets rejected (BR-22)
+        self.client.force_login(self.editor_a)
+        bad_res = self.client.post(
+            reverse('civic:correction_submit'),
+            {'description': 'Please update the biography wording to cite the 2025 Senate record.'},
+        )
+        self.assertEqual(bad_res.status_code, 200)
+        self.assertContains(bad_res, 'must target exactly one record')
+
+        # Valid submission creates PENDING correction without reviewer (BR-25)
+        ok_res = self.client.post(
+            reverse('civic:correction_submit'),
+            {
+                'politician': str(self.politician.pk),
+                'description': 'Please update the biography wording to cite the 2025 Senate record.',
+            },
+        )
+        self.assertRedirects(ok_res, reverse('civic:correction_list'))
+        corr = Correction.objects.get(politician=self.politician)
+        self.assertEqual(corr.status, Correction.ReviewStatus.PENDING)
+        self.assertEqual(corr.submitted_by, self.editor_a)
+        self.assertIsNone(corr.reviewed_by)
+        self.assertIsNone(corr.reviewed_at)
+
+        # Editor cannot approve/reject corrections (BR-24)
+        self.assertRedirects(
+            self.client.post(
+                reverse('civic:correction_review', args=[corr.pk]),
+                {'decision': Correction.ReviewStatus.APPROVED},
+            ),
+            reverse('accounts:editor_dashboard'),
+        )
+
+        # Admin approves correction -> reviewed_by & reviewed_at populated (BR-24, BR-25)
+        self.client.force_login(self.admin)
+        rev_res = self.client.post(
+            reverse('civic:correction_review', args=[corr.pk]),
+            {'decision': Correction.ReviewStatus.APPROVED},
+        )
+        self.assertRedirects(rev_res, reverse('civic:correction_list'))
+        corr.refresh_from_db()
+        self.assertEqual(corr.status, Correction.ReviewStatus.APPROVED)
+        self.assertEqual(corr.reviewed_by, self.admin)
+        self.assertIsNotNone(corr.reviewed_at)
+
+        # DB review consistency check (BR-25)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Correction.objects.create(
+                    politician=self.politician,
+                    submitted_by=self.editor_a,
+                    description='Invalid reviewed row without reviewer metadata.',
+                    status=Correction.ReviewStatus.REJECTED,
+                )

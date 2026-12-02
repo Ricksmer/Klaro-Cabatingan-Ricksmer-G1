@@ -35,10 +35,13 @@
   </div>
 </div>
 
-{% if user.role == 'admin' or user.role == 'editor' and claim.created_by_id == user.id %}
 <div class="form-actions">
-  <a class="btn" href="{% url 'civic:claim_edit' claim.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit claim</a>
-  <a class="btn danger" href="{% url 'civic:claim_delete' claim.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+  {% if user.role == 'editor' %}
+    <a class="btn secondary" href="{% url 'civic:correction_submit' %}?claim={{ claim.pk }}"><i data-lucide="flag" aria-hidden="true"></i>Submit correction</a>
+  {% endif %}
+  {% if user.role == 'admin' or user.role == 'editor' and claim.created_by_id == user.id %}
+    <a class="btn" href="{% url 'civic:claim_edit' claim.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit claim</a>
+    <a class="btn danger" href="{% url 'civic:claim_delete' claim.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+  {% endif %}
 </div>
-{% endif %}
 {% endblock %}

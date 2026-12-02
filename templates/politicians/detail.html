@@ -98,11 +98,20 @@
   {% endif %}
 </div>
 
-{% if user.role == 'admin' or user.role == 'editor' and politician.created_by_id == user.id %}
 <div class="form-actions">
-  <a class="btn" href="{% url 'politicians:edit' politician.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit profile</a>
-  <a class="btn danger" href="{% url 'politicians:delete' politician.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+  <form method="post" action="{% url 'civic:bookmark_toggle' 'politician' politician.pk %}" class="inline">
+    {% csrf_token %}
+    <button type="submit" class="btn {% if is_bookmarked %}secondary{% endif %}">
+      <i data-lucide="bookmark" aria-hidden="true"></i>{% if is_bookmarked %}Saved in bookmarks{% else %}Save bookmark{% endif %}
+    </button>
+  </form>
+  {% if user.role == 'editor' %}
+    <a class="btn secondary" href="{% url 'civic:correction_submit' %}?politician={{ politician.pk }}"><i data-lucide="flag" aria-hidden="true"></i>Submit correction</a>
+  {% endif %}
+  {% if user.role == 'admin' or user.role == 'editor' and politician.created_by_id == user.id %}
+    <a class="btn" href="{% url 'politicians:edit' politician.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit profile</a>
+    <a class="btn danger" href="{% url 'politicians:delete' politician.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+  {% endif %}
 </div>
-{% endif %}
 {% endwith %}
 {% endblock %}

@@ -447,6 +447,9 @@
           <a href="{% url 'civic:claim_list' %}" class="{% block nav_claims %}{% endblock %}">
             <i data-lucide="scale" aria-hidden="true"></i>Claims
           </a>
+          <a href="{% url 'civic:bookmark_list' %}" class="{% block nav_bookmarks %}{% endblock %}">
+            <i data-lucide="bookmark" aria-hidden="true"></i>Bookmarks
+          </a>
           {% if user.role == 'admin' %}
             <a href="{% url 'accounts:admin_dashboard' %}" class="{% block nav_dashboard %}{% endblock %}">
               <i data-lucide="layout-dashboard" aria-hidden="true"></i>Dashboard

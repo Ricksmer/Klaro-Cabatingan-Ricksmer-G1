@@ -257,3 +257,180 @@ class ClaimSource(models.Model):
 
     def __str__(self):
         return f'{self.claim_id} [{self.relationship}] {self.source}'
+
+
+class Bookmark(models.Model):
+    """Saved item for a registered user targeting exactly one politician, article, or term (BR-20, BR-21)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='bookmarks',
+    )
+    politician = models.ForeignKey(
+        'politicians.Politician',
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='bookmarks',
+    )
+    article = models.ForeignKey(
+        Article,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='bookmarks',
+    )
+    term = models.ForeignKey(
+        DictionaryTerm,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='bookmarks',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            CheckConstraint(
+                condition=(
+                    Q(politician__isnull=False, article__isnull=True, term__isnull=True)
+                    | Q(politician__isnull=True, article__isnull=False, term__isnull=True)
+                    | Q(politician__isnull=True, article__isnull=True, term__isnull=False)
+                ),
+                name='bookmark_exactly_one_target',
+            ),
+            UniqueConstraint(
+                fields=['user', 'politician'],
+                condition=Q(politician__isnull=False),
+                name='unique_bookmark_user_politician',
+            ),
+            UniqueConstraint(
+                fields=['user', 'article'],
+                condition=Q(article__isnull=False),
+                name='unique_bookmark_user_article',
+            ),
+            UniqueConstraint(
+                fields=['user', 'term'],
+                condition=Q(term__isnull=False),
+                name='unique_bookmark_user_term',
+            ),
+        ]
+
+    @property
+    def target_object(self):
+        return self.politician or self.article or self.term
+
+    def __str__(self):
+        return f'{self.user} → {self.target_object}'
+
+
+class Correction(models.Model):
+    """Correction submitted by an Editor and reviewed by an Administrator (BR-22 to BR-25)."""
+
+    class ReviewStatus(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        APPROVED = 'APPROVED', 'Approved'
+        REJECTED = 'REJECTED', 'Rejected'
+
+    politician = models.ForeignKey(
+        'politicians.Politician',
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='corrections',
+    )
+    article = models.ForeignKey(
+        Article,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='corrections',
+    )
+    term = models.ForeignKey(
+        DictionaryTerm,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='corrections',
+    )
+    claim = models.ForeignKey(
+        Claim,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='corrections',
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='corrections_submitted',
+    )
+    description = models.TextField(
+        validators=[MinLengthValidator(10, 'Correction description must be at least 10 characters long.')],
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=ReviewStatus.choices,
+        default=ReviewStatus.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='corrections_reviewed',
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            CheckConstraint(
+                condition=(
+                    Q(politician__isnull=False, article__isnull=True, term__isnull=True, claim__isnull=True)
+                    | Q(politician__isnull=True, article__isnull=False, term__isnull=True, claim__isnull=True)
+                    | Q(politician__isnull=True, article__isnull=True, term__isnull=False, claim__isnull=True)
+                    | Q(politician__isnull=True, article__isnull=True, term__isnull=True, claim__isnull=False)
+                ),
+                name='correction_exactly_one_target',
+            ),
+            CheckConstraint(
+                condition=Q(status__in=['PENDING', 'APPROVED', 'REJECTED']),
+                name='correction_valid_status',
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(status='PENDING', reviewed_by__isnull=True, reviewed_at__isnull=True)
+                    | (~Q(status='PENDING') & Q(reviewed_by__isnull=False, reviewed_at__isnull=False))
+                ),
+                name='correction_review_consistency',
+            ),
+        ]
+
+    @property
+    def target_type(self):
+        if self.politician_id:
+            return 'Politician'
+        if self.article_id:
+            return 'News Entry'
+        if self.term_id:
+            return 'Dictionary Term'
+        return 'Claim'
+
+    @property
+    def target_label(self):
+        if self.politician_id:
+            return self.politician.full_name
+        if self.article_id:
+            return self.article.title
+        if self.term_id:
+            return self.term.term
+        if self.claim_id:
+            return str(self.claim)
+        return '—'
+
+    def __str__(self):
+        return f'Correction #{self.pk} ({self.target_type}: {self.status})'

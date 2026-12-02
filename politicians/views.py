@@ -8,7 +8,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.decorators import role_required
 from accounts.models import User
-from civic.models import Claim, ContentStatus
+from civic.models import Bookmark, Claim, ContentStatus
 
 from .forms import PartyForm, PoliticianForm, TermOfOfficeFormSet
 from .models import Party, Politician, Position, TermOfOffice
@@ -244,4 +244,9 @@ def detail(request, pk):
     politician = get_object_or_404(qs, pk=pk)
     Politician.objects.filter(pk=politician.pk).update(view_count=F('view_count') + 1)
     politician.view_count += 1
-    return render(request, 'politicians/detail.html', {'politician': politician})
+    is_bookmarked = Bookmark.objects.filter(user=request.user, politician=politician).exists()
+    return render(
+        request,
+        'politicians/detail.html',
+        {'politician': politician, 'is_bookmarked': is_bookmarked},
+    )

@@ -3,8 +3,10 @@ from django.contrib import admin
 from .models import (
     Article,
     ArticleSource,
+    Bookmark,
     Claim,
     ClaimSource,
+    Correction,
     DictionaryTerm,
     PoliticianSource,
     Source,
@@ -54,3 +56,16 @@ class ClaimAdmin(admin.ModelAdmin):
 class PoliticianSourceAdmin(admin.ModelAdmin):
     list_display = ('politician', 'source')
     search_fields = ('politician__first_name', 'politician__last_name', 'source__title')
+
+
+@admin.register(Bookmark)
+class BookmarkAdmin(admin.ModelAdmin):
+    list_display = ('user', 'politician', 'article', 'term', 'created_at')
+    list_filter = ('created_at',)
+
+
+@admin.register(Correction)
+class CorrectionAdmin(admin.ModelAdmin):
+    list_display = ('pk', 'target_type', 'submitted_by', 'status', 'reviewed_by', 'created_at')
+    list_filter = ('status',)
+    search_fields = ('description',)

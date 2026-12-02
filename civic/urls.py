@@ -31,4 +31,11 @@ urlpatterns = [
     path('claims/manage/<int:pk>/edit/', views.claim_edit, name='claim_edit'),
     path('claims/manage/<int:pk>/delete/', views.claim_delete, name='claim_delete'),
     path('claims/<int:pk>/', views.claim_detail, name='claim_detail'),
+    # Bookmarks (F-09)
+    path('bookmarks/', views.bookmark_list, name='bookmark_list'),
+    path('bookmarks/toggle/<str:target_type>/<int:pk>/', views.bookmark_toggle, name='bookmark_toggle'),
+    # Corrections Workflow (F-08)
+    path('corrections/', views.correction_list, name='correction_list'),
+    path('corrections/submit/', views.correction_create, name='correction_submit'),
+    path('corrections/<int:pk>/review/', views.correction_review, name='correction_review'),
 ]

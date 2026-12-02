@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from civic.models import Article, Claim, DictionaryTerm, Source
+from civic.models import Article, Bookmark, Claim, Correction, DictionaryTerm, Source
 from politicians.models import Party, Politician, Position
 
 from .decorators import role_required
@@ -96,6 +96,8 @@ def admin_dashboard(request):
         'independent_count': Politician.objects.filter(party__isnull=True).count(),
         'top_politicians': Politician.objects.select_related('party').order_by('-view_count', 'last_name')[:5],
         'top_terms': DictionaryTerm.objects.order_by('-view_count', 'term')[:5],
+        'pending_corrections': Correction.objects.filter(status=Correction.ReviewStatus.PENDING).count(),
+        'bookmark_count': Bookmark.objects.count(),
     })
     return render(request, 'dashboards/admin.html', context)
 
@@ -103,13 +105,26 @@ def admin_dashboard(request):
 @require_GET
 @role_required(User.Role.EDITOR)
 def editor_dashboard(request):
-    return render(request, 'dashboards/editor.html')
+    my_pending_corrections = Correction.objects.filter(
+        submitted_by=request.user,
+        status=Correction.ReviewStatus.PENDING,
+    ).count()
+    return render(
+        request,
+        'dashboards/editor.html',
+        {'my_pending_corrections': my_pending_corrections},
+    )
 
 
 @require_GET
 @role_required(User.Role.CITIZEN)
 def citizen_dashboard(request):
-    return render(request, 'dashboards/citizen.html')
+    saved_bookmarks = Bookmark.objects.filter(user=request.user).count()
+    return render(
+        request,
+        'dashboards/citizen.html',
+        {'saved_bookmarks': saved_bookmarks},
+    )
 
 
 # ---- Profile (always the logged-in user's own; no ID in the URL) ----

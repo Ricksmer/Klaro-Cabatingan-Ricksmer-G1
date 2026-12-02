@@ -8,6 +8,7 @@ from .models import (
     Claim,
     ClaimSource,
     ContentStatus,
+    Correction,
     DictionaryTerm,
     Source,
 )
@@ -191,3 +192,59 @@ ClaimSourceFormSet = forms.inlineformset_factory(
     extra=1,
     can_delete=True,
 )
+
+
+class CorrectionForm(forms.ModelForm):
+    politician = forms.ModelChoiceField(
+        queryset=Politician.objects.all(),
+        required=False,
+        empty_label='— None —',
+    )
+    article = forms.ModelChoiceField(
+        queryset=Article.objects.all(),
+        required=False,
+        empty_label='— None —',
+        label='News entry',
+    )
+    term = forms.ModelChoiceField(
+        queryset=DictionaryTerm.objects.all(),
+        required=False,
+        empty_label='— None —',
+        label='Dictionary term',
+    )
+    claim = forms.ModelChoiceField(
+        queryset=Claim.objects.select_related('politician'),
+        required=False,
+        empty_label='— None —',
+    )
+
+    class Meta:
+        model = Correction
+        fields = ['politician', 'article', 'term', 'claim', 'description']
+        widgets = {
+            'description': forms.Textarea(
+                attrs={
+                    'rows': 5,
+                    'placeholder': 'Describe the factual issue, source update, or edit needed...',
+                }
+            ),
+        }
+
+    def clean_description(self):
+        desc = (self.cleaned_data.get('description') or '').strip()
+        if len(desc) < 10:
+            raise forms.ValidationError('Correction description must be at least 10 characters long.')
+        return desc
+
+    def clean(self):
+        cleaned = super().clean()
+        selected = [
+            name
+            for name in ('politician', 'article', 'term', 'claim')
+            if cleaned.get(name) is not None
+        ]
+        if len(selected) != 1:
+            raise forms.ValidationError(
+                'A correction must target exactly one record: choose a Politician, News entry, Dictionary term, or Claim (BR-22).'
+            )
+        return cleaned
