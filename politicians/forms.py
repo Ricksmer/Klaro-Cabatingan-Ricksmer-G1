@@ -4,6 +4,8 @@ from pathlib import Path
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
 
+from civic.models import PoliticianSource, Source
+
 from .models import Party, Politician, Position, TermOfOffice
 
 MAX_PHOTO_BYTES = 2 * 1024 * 1024
@@ -57,6 +59,18 @@ class PoliticianForm(forms.ModelForm):
         required=False,
         help_text='Leave both party fields blank for an independent.',
     )
+    status = forms.ChoiceField(
+        choices=Politician.Status.choices,
+        required=False,
+        initial=Politician.Status.DRAFT,
+        help_text='Only Published profiles are visible to citizens. Publishing requires at least one linked source.',
+    )
+    sources = forms.ModelMultipleChoiceField(
+        queryset=Source.objects.all(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        help_text='Select one or more verified sources supporting this profile (required before publishing).',
+    )
 
     field_order = [
         'first_name',
@@ -66,11 +80,13 @@ class PoliticianForm(forms.ModelForm):
         'birth_date',
         'biography',
         'photo',
+        'status',
+        'sources',
     ]
 
     class Meta:
         model = Politician
-        fields = ['first_name', 'last_name', 'party', 'birth_date', 'biography', 'photo']
+        fields = ['first_name', 'last_name', 'party', 'birth_date', 'biography', 'photo', 'status']
         widgets = {
             'birth_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'biography': forms.Textarea(attrs={'rows': 6}),
@@ -81,6 +97,14 @@ class PoliticianForm(forms.ModelForm):
         self.fields['party'].empty_label = 'None (independent)'
         self.fields['party'].required = False
         self.fields['photo'].required = False
+        self.fields['sources'].queryset = Source.objects.all()
+        if self.instance and self.instance.pk:
+            self.fields['status'].initial = self.instance.status
+            self.fields['sources'].initial = list(
+                PoliticianSource.objects.filter(politician=self.instance).values_list('source_id', flat=True)
+            )
+        else:
+            self.fields['status'].initial = Politician.Status.DRAFT
 
     def clean_first_name(self):
         value = ' '.join((self.cleaned_data.get('first_name') or '').split())
@@ -135,10 +159,22 @@ class PoliticianForm(forms.ModelForm):
                 raise forms.ValidationError(
                     'A politician with this name and birth date already exists.'
                 )
+
+        status = cleaned.get('status') or (
+            self.instance.status if self.instance and self.instance.pk else Politician.Status.DRAFT
+        )
+        cleaned['status'] = status
+        sources = cleaned.get('sources')
+        if status == Politician.Status.PUBLISHED and (not sources or len(sources) == 0):
+            self.add_error(
+                'status',
+                'At least one verified source must be linked before publishing a politician profile.',
+            )
         return cleaned
 
     def save(self, commit=True):
         politician = super().save(commit=False)
+        politician.status = self.cleaned_data.get('status') or Politician.Status.DRAFT
         new_party = self.cleaned_data.get('new_party')
         if new_party:
             politician.party = (
@@ -147,7 +183,19 @@ class PoliticianForm(forms.ModelForm):
             )
         if commit:
             politician.save()
+            self._sync_sources(politician)
         return politician
+
+    def _sync_sources(self, politician):
+        if 'sources' not in self.cleaned_data:
+            return
+        selected_ids = {s.pk for s in self.cleaned_data['sources']}
+        PoliticianSource.objects.filter(politician=politician).exclude(source_id__in=selected_ids).delete()
+        existing_ids = set(
+            PoliticianSource.objects.filter(politician=politician).values_list('source_id', flat=True)
+        )
+        for src_id in selected_ids - existing_ids:
+            PoliticianSource.objects.create(politician=politician, source_id=src_id)
 
 
 class TermOfOfficeForm(forms.ModelForm):
