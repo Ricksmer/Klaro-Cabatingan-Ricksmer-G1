@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} | Klaro{% endblock %}
+{% block nav_claims %}active{% endblock %}
+{% block extra_head %}
+<style>
+  .sources-section { margin-top:var(--space-6); padding-top:var(--space-5); border-top:1px solid var(--line); }
+  .sources-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:var(--space-4); }
+  .source-row {
+    padding:var(--space-4); margin-bottom:var(--space-4);
+    border:1px solid var(--line); border-radius:var(--radius-sm);
+    background:color-mix(in srgb,var(--cream) 45%,var(--paper));
+  }
+  .source-grid { display:grid; grid-template-columns:1.6fr 1fr; gap:var(--space-3); }
+  .source-grid .field { margin-bottom:0; }
+  .source-delete { display:inline-flex; align-items:center; gap:.45rem; margin-top:.75rem; color:var(--red); font-size:.88rem; font-weight:700; }
+  .source-delete input { width:auto; min-height:auto; margin:0; }
+  @media (max-width:640px) { .source-grid { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Claim comparison</p><h1>{{ title }}</h1></div>
+  <a class="btn secondary" href="{% url 'civic:source_add' %}"><i data-lucide="link-2" aria-hidden="true"></i>New source</a>
+</div>
+<div class="card compact">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include '_form_fields.html' %}
+
+    <section class="sources-section" aria-labelledby="claim-sources-heading">
+      <div class="sources-header">
+        <div>
+          <h2 id="claim-sources-heading">Supporting &amp; conflicting sources</h2>
+          <small style="color:var(--muted);">Link at least one source before setting status to Published (BR-11, BR-15).</small>
+        </div>
+        <button type="button" class="btn secondary" id="add-source-btn">
+          <i data-lucide="plus" aria-hidden="true"></i>Add source link
+        </button>
+      </div>
+
+      {{ source_formset.management_form }}
+      {% if source_formset.non_form_errors %}
+        <div class="alert error" role="alert">
+          <i data-lucide="circle-alert" aria-hidden="true"></i>
+          <span>{{ source_formset.non_form_errors }}</span>
+        </div>
+      {% endif %}
+
+      <div id="source-rows">
+        {% for sform in source_formset %}
+          <div class="source-row">
+            {% for hidden in sform.hidden_fields %}{{ hidden }}{% endfor %}
+            <div class="source-grid">
+              <div class="field{% if sform.source.errors %} has-error{% endif %}">
+                <label for="{{ sform.source.id_for_label }}">{{ sform.source.label }}</label>
+                {{ sform.source }}
+                {% for error in sform.source.errors %}<p class="err">{{ error }}</p>{% endfor %}
+              </div>
+              <div class="field{% if sform.relationship.errors %} has-error{% endif %}">
+                <label for="{{ sform.relationship.id_for_label }}">{{ sform.relationship.label }}</label>
+                {{ sform.relationship }}
+                {% for error in sform.relationship.errors %}<p class="err">{{ error }}</p>{% endfor %}
+              </div>
+            </div>
+            {% if sform.instance.pk and source_formset.can_delete %}
+              <label class="source-delete" for="{{ sform.DELETE.id_for_label }}">
+                {{ sform.DELETE }} Remove this source link on save
+              </label>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <template id="empty-source-template">
+        <div class="source-row">
+          {% for hidden in source_formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+          <div class="source-grid">
+            <div class="field">
+              <label for="{{ source_formset.empty_form.source.id_for_label }}">{{ source_formset.empty_form.source.label }}</label>
+              {{ source_formset.empty_form.source }}
+            </div>
+            <div class="field">
+              <label for="{{ source_formset.empty_form.relationship.id_for_label }}">{{ source_formset.empty_form.relationship.label }}</label>
+              {{ source_formset.empty_form.relationship }}
+            </div>
+          </div>
+        </div>
+      </template>
+    </section>
+
+    <div class="form-actions">
+      <button type="submit" class="btn"><i data-lucide="save" aria-hidden="true"></i>Save claim</button>
+      <a class="btn secondary" href="{% url 'civic:claim_manage' %}"><i data-lucide="x" aria-hidden="true"></i>Cancel</a>
+    </div>
+  </form>
+</div>
+<script>
+  (function () {
+    const addBtn = document.getElementById('add-source-btn');
+    const container = document.getElementById('source-rows');
+    const tmpl = document.getElementById('empty-source-template');
+    const totalInput = document.getElementById('id_sources-TOTAL_FORMS');
+    if (!addBtn || !container || !tmpl || !totalInput) return;
+    addBtn.addEventListener('click', function () {
+      const idx = parseInt(totalInput.value, 10);
+      const html = tmpl.innerHTML.replace(/__prefix__/g, idx);
+      container.insertAdjacentHTML('beforeend', html);
+      totalInput.value = idx + 1;
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Manage Civic Dictionary | Klaro{% endblock %}
+{% block nav_dictionary %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Editorial workspace</p><h1>Civic dictionary terms</h1></div>
+  <a class="btn" href="{% url 'civic:dictionary_add' %}"><i data-lucide="plus" aria-hidden="true"></i>Add term</a>
+</div>
+<div class="card">
+  {% if terms %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Term</th><th>Status</th><th>Views</th><th>Added by</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for t in terms %}
+        <tr>
+          <td>{{ t.term }}</td>
+          <td><span class="status-badge status-{{ t.status|lower }}">{{ t.get_status_display }}</span></td>
+          <td>{{ t.view_count }}</td>
+          <td>{{ t.created_by.username|default:"—" }}</td>
+          <td>
+            <div class="row-actions">
+              <a href="{% url 'civic:dictionary_detail' t.pk %}"><i data-lucide="eye" aria-hidden="true"></i>View</a>
+              {% if user.role == 'admin' or t.created_by_id == user.id %}
+                <a href="{% url 'civic:dictionary_edit' t.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit</a>
+                <a class="danger-link" href="{% url 'civic:dictionary_delete' t.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state-inner">
+        <span class="empty-state-icon"><i data-lucide="book-open" aria-hidden="true"></i></span>
+        <h2>No dictionary terms yet</h2>
+        <p>Add civic terms or run <code>python manage.py load_civic_data</code> to populate the initial 50-term glossary.</p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}{{ term.term }} | Civic Dictionary | Klaro{% endblock %}
+{% block nav_dictionary %}active{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'civic:dictionary_list' %}"><i data-lucide="arrow-left" aria-hidden="true"></i>Back to dictionary</a>
+<div class="card compact">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:.75rem;">
+    <p class="eyebrow" style="margin:0;">Civic dictionary term</p>
+    {% if user.role == 'admin' or user.role == 'editor' %}
+      <span class="status-badge status-{{ term.status|lower }}">{{ term.get_status_display }}</span>
+    {% endif %}
+  </div>
+  <h1 style="margin-bottom:var(--space-4);">{{ term.term }}</h1>
+  <div class="biography">{{ term.definition|linebreaks }}</div>
+  <p style="margin:var(--space-5) 0 0;color:var(--muted);font-size:.86rem;">Viewed {{ term.view_count }} time{{ term.view_count|pluralize }}.</p>
+</div>
+
+{% if user.role == 'admin' or user.role == 'editor' and term.created_by_id == user.id %}
+<div class="form-actions" style="max-width:680px;margin-left:auto;margin-right:auto;">
+  <a class="btn" href="{% url 'civic:dictionary_edit' term.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit term</a>
+  <a class="btn danger" href="{% url 'civic:dictionary_delete' term.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}News Entries | Klaro{% endblock %}
+{% block nav_news %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Civic updates</p>
+    <h1>Source-cited news</h1>
+    <p>Verified summaries of Philippine governance news linked directly to their original sources.</p>
+  </div>
+  {% if user.role == 'admin' or user.role == 'editor' %}
+    <a class="btn" href="{% url 'civic:article_manage' %}"><i data-lucide="pencil-ruler" aria-hidden="true"></i>Manage news</a>
+  {% endif %}
+</div>
+
+<div class="card search-panel">
+  <form method="get" class="search-form" style="grid-template-columns:1fr auto auto;">
+    <div class="field">
+      <label for="q"><i data-lucide="search" aria-hidden="true"></i>Search news by keyword</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="e.g., budget, 20th Congress, COMELEC">
+    </div>
+    <button type="submit" class="btn"><i data-lucide="search" aria-hidden="true"></i>Search</button>
+    {% if q %}
+      <a class="btn secondary" href="{% url 'civic:article_list' %}">Clear</a>
+    {% endif %}
+  </form>
+</div>
+
+<p class="results-line">
+  <span>Showing {{ articles|length }} news entr{{ articles|length|pluralize:"y,ies" }}{% if q %} matching “{{ q }}”{% endif %}.</span>
+</p>
+
+{% if articles %}
+  <div class="directory-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+    {% for article in articles %}
+      <a class="politician-card" href="{% url 'civic:article_detail' article.pk %}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.6rem;">
+          <span class="stat-label">{{ article.created_at|date:"M j, Y" }}</span>
+          {% if user.role == 'admin' or user.role == 'editor' %}
+            <span class="status-badge status-{{ article.status|lower }}">{{ article.get_status_display }}</span>
+          {% endif %}
+        </div>
+        <h2 style="margin-bottom:.6rem;">{{ article.title }}</h2>
+        <p style="margin:0;color:var(--muted);font-size:.94rem;">{{ article.summary|truncatewords:32 }}</p>
+        <div class="politician-card-meta">
+          <p><strong>{{ article.article_sources.all|length }}</strong> cited source{{ article.article_sources.all|length|pluralize }}</p>
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card empty-state">
+    <div class="empty-state-inner">
+      <span class="empty-state-icon"><i data-lucide="newspaper" aria-hidden="true"></i></span>
+      <h2>No news entries found</h2>
+      <p>{% if q %}Try another keyword or clear your search filter.{% else %}Published news entries will appear here once added by editors.{% endif %}</p>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
