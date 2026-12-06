@@ -3,34 +3,61 @@
 {% block nav_dashboard_editor %}active{% endblock %}
 {% block content %}
 <div class="page-heading">
-  <div><p class="eyebrow">Editorial workspace</p><h1>Welcome back, {{ user.first_name|default:user.username }}.</h1></div>
-</div>
-<div class="card">
-  <div class="action-grid">
-    <a class="action-card" href="{% url 'politicians:manage' %}">
-      <div><span class="action-icon"><i data-lucide="landmark" aria-hidden="true"></i></span><h3>Politician profiles</h3><p>Maintain verified public official records, terms, and source citations.</p></div>
-      <span class="action-link">Manage profiles<i data-lucide="arrow-right" aria-hidden="true"></i></span>
-    </a>
-    <a class="action-card" href="{% url 'civic:article_manage' %}">
-      <div><span class="action-icon"><i data-lucide="newspaper" aria-hidden="true"></i></span><h3>News entries</h3><p>Draft and publish source-cited summaries of governance developments.</p></div>
-      <span class="action-link">Manage news<i data-lucide="arrow-right" aria-hidden="true"></i></span>
-    </a>
-    <a class="action-card" href="{% url 'civic:dictionary_manage' %}">
-      <div><span class="action-icon"><i data-lucide="book-open" aria-hidden="true"></i></span><h3>Civic dictionary</h3><p>Author plain-language definitions of Philippine civic and legislative terms.</p></div>
-      <span class="action-link">Manage terms<i data-lucide="arrow-right" aria-hidden="true"></i></span>
-    </a>
-    <a class="action-card" href="{% url 'civic:claim_manage' %}">
-      <div><span class="action-icon"><i data-lucide="scale" aria-hidden="true"></i></span><h3>Claim comparisons</h3><p>Record public claims alongside supporting and conflicting sources.</p></div>
-      <span class="action-link">Manage claims<i data-lucide="arrow-right" aria-hidden="true"></i></span>
-    </a>
-    <a class="action-card" href="{% url 'civic:source_list' %}">
-      <div><span class="action-icon"><i data-lucide="link-2" aria-hidden="true"></i></span><h3>Verified sources</h3><p>Maintain reusable official URLs linked across records.</p></div>
-      <span class="action-link">Manage sources<i data-lucide="arrow-right" aria-hidden="true"></i></span>
-    </a>
-    <a class="action-card" href="{% url 'civic:correction_list' %}">
-      <div><span class="action-icon"><i data-lucide="inbox" aria-hidden="true"></i></span><h3>Correction queue</h3><p>Submit corrections for Administrator review and track status ({{ my_pending_corrections }} pending).</p></div>
-      <span class="action-link">Open correction queue<i data-lucide="arrow-right" aria-hidden="true"></i></span>
-    </a>
+  <div>
+    <p class="eyebrow">Editorial workspace</p>
+    <h1>Welcome back, {{ user.first_name|default:user.username }}.</h1>
+    <p>Manage verified public official profiles, source-cited news, civic terms, and claim comparisons.</p>
   </div>
+</div>
+
+<div class="action-grid cols-3">
+  <a class="action-card" href="{% url 'politicians:manage' %}">
+    <div>
+      <span class="action-icon"><i data-lucide="landmark" aria-hidden="true"></i></span>
+      <h3>Politician profiles</h3>
+      <p>Maintain verified public official records, terms, and source citations.</p>
+    </div>
+    <span class="action-link">Manage profiles<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+  </a>
+  <a class="action-card" href="{% url 'civic:article_manage' %}">
+    <div>
+      <span class="action-icon"><i data-lucide="newspaper" aria-hidden="true"></i></span>
+      <h3>News entries</h3>
+      <p>Draft and publish source-cited summaries of governance developments.</p>
+    </div>
+    <span class="action-link">Manage news<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+  </a>
+  <a class="action-card" href="{% url 'civic:dictionary_manage' %}">
+    <div>
+      <span class="action-icon"><i data-lucide="book-open" aria-hidden="true"></i></span>
+      <h3>Civic dictionary</h3>
+      <p>Author plain-language definitions of Philippine civic and legislative terms.</p>
+    </div>
+    <span class="action-link">Manage terms<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+  </a>
+  <a class="action-card" href="{% url 'civic:claim_manage' %}">
+    <div>
+      <span class="action-icon"><i data-lucide="scale" aria-hidden="true"></i></span>
+      <h3>Claim comparisons</h3>
+      <p>Record public claims alongside supporting and conflicting sources.</p>
+    </div>
+    <span class="action-link">Manage claims<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+  </a>
+  <a class="action-card" href="{% url 'civic:source_list' %}">
+    <div>
+      <span class="action-icon"><i data-lucide="link-2" aria-hidden="true"></i></span>
+      <h3>Verified sources</h3>
+      <p>Maintain reusable official URLs linked across records.</p>
+    </div>
+    <span class="action-link">Manage sources<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+  </a>
+  <a class="action-card" href="{% url 'civic:correction_list' %}">
+    <div>
+      <span class="action-icon"><i data-lucide="inbox" aria-hidden="true"></i></span>
+      <h3>Correction queue</h3>
+      <p>Submit corrections for Administrator review and track status ({{ my_pending_corrections }} pending).</p>
+    </div>
+    <span class="action-link">Open correction queue<i data-lucide="arrow-right" aria-hidden="true"></i></span>
+  </a>
 </div>
 {% endblock %}
