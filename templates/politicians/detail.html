@@ -5,8 +5,8 @@
 {% with term=politician.current_term %}
 <div class="card">
   <div class="detail-hero">
-    {% if politician.has_photo %}
-      <img class="avatar" src="{{ politician.photo.url }}" alt="Photo of {{ politician.full_name }}">
+    {% if politician.photo_url %}
+      <img class="avatar" src="{{ politician.photo_url }}" alt="Photo of {{ politician.full_name }}">
     {% else %}
       <div class="avatar" aria-hidden="true">{{ politician.first_name|slice:":1" }}{{ politician.last_name|slice:":1" }}</div>
     {% endif %}

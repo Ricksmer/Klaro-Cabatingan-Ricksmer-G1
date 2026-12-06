@@ -1,4 +1,5 @@
 from datetime import date
+import re
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -11,6 +12,7 @@ from django.core.validators import (
 from django.db import models
 from django.db.models import CheckConstraint, F, Q, UniqueConstraint
 from django.db.models.functions import Lower
+from django.templatetags.static import static
 
 NAME_VALIDATOR = RegexValidator(
     r"^[A-Za-zÀ-ÖØ-öø-ÿÑñ][A-Za-zÀ-ÖØ-öø-ÿÑñ\s.'\-]*$",
@@ -125,6 +127,16 @@ class Politician(models.Model):
             return self.photo.storage.exists(self.photo.name)
         except OSError:
             return False
+
+    @property
+    def photo_url(self):
+        if self.has_photo:
+            return self.photo.url
+        slug = re.sub(r'[^a-z0-9]+', '-', self.full_name.lower()).strip('-')
+        rel_path = f'img/politicians/{slug}.jpg'
+        if (settings.BASE_DIR / 'static' / rel_path).is_file():
+            return static(rel_path)
+        return None
 
     @property
     def current_term(self):
