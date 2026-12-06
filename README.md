@@ -5,12 +5,28 @@ Klaro is a web-based political information and civic literacy system for Filipin
 - **Course:** CSIT327 Information Management 2
 - **Section:** G1
 - **Author:** Ricksmer Cabatingan
+- **Live Deployment:** https://klaro-u2ud.onrender.com
+- **GitHub Repository:** https://github.com/Ricksmer/Klaro-Cabatingan-Ricksmer-G1
+
+> **Note on free hosting:** Render's free tier sleeps after inactivity. If the site has been idle, the first page load may take 30–60 seconds while the container wakes up.
+
+## Test Accounts
+
+Use these test accounts to evaluate every role on the deployed site (test passwords only):
+
+| Role | Email | Password | What to test |
+|---|---|---|---|
+| **Admin** | `admin123@gmail.com` | `user123456` | Full CRUD across all profiles & civic records, Admin Summary Reports (`/dashboard/admin/`), Approve/Reject corrections (`/civic/corrections/`), Django Admin (`/admin/`) |
+| **Editor (Owner)** | `editor123@gmail.com` | `user123456` | Manage own politician profiles (`/politicians/manage/`), multi-term editing, parties, sources, news entries, dictionary terms, claims, submit corrections |
+| **Editor (Second Editor)** | `editor2@gmail.com` | `user123456` | Ownership / anti-IDOR check: opening `/politicians/manage/1/edit/` (owned by `editor123`) returns custom `403 Access denied` |
+| **Citizen** | `citizen123@gmail.com` | `user123456` | Browse/search/filter `PUBLISHED` politicians, news, dictionary, and claim comparisons; save/remove bookmarks (`/civic/bookmarks/`); blocked from Editor/Admin routes |
 
 ## Tech Stack
 
-- **Backend & Frontend:** Full-stack Django 6.1 (Django templates, responsive CSS, Lucide icons)
+- **Backend & Frontend:** Full-stack Django 6.1 (Django templates, custom responsive CSS, Lucide icons)
+- **Production Server & Static Files:** Gunicorn (`gunicorn`) + WhiteNoise (`whitenoise`) over HTTPS on Render
 - **Database:** PostgreSQL hosted on Supabase (`sslmode=require`), with automatic in-memory SQLite support for automated tests
-- **Authentication & Security:** Django built-in auth (PBKDF2 hashed passwords, CSRF, `HttpOnly` / `SameSite=Lax` cookies, view-level role & ownership enforcement)
+- **Authentication & Security:** Django built-in auth (PBKDF2 hashed passwords, CSRF, `HttpOnly` / `SameSite=Lax` / `Secure` cookies on HTTPS, view-level role & ownership enforcement)
 - **Media:** Pillow (profile and politician photo uploads with graceful initials-avatar fallback)
 
 ## Implemented Features (100% of SDD F-01 to F-10)
@@ -43,10 +59,24 @@ Klaro is a web-based political information and civic literacy system for Filipin
 
 ### Security, Validation & Data Integrity Highlights
 - **Validation & Business Rules**: Constitutional minimum age checks (40 for President/Vice President, 35 for Senator), 6-year maximum term length, non-overlapping terms per politician, single-holder executive office conflict checks, image MIME/extension + 2 MB upload cap, and custom `400`, `403`, `404`, and `500` error pages.
-- **Security & Access Control**: `@login_required` and `@role_required` enforced in every view, HTTP method decorators (`@require_GET`, `@require_POST`, `@require_http_methods`), creator-ownership (`403`) anti-IDOR checks, CSRF protection on every POST form, zero raw SQL or `|safe`, and `.env`-driven `SECRET_KEY` / `DEBUG` / `ALLOWED_HOSTS` / `SECURE_COOKIES`.
+- **Security & Access Control**: `@login_required` and `@role_required` enforced in every view, HTTP method decorators (`@require_GET`, `@require_POST`, `@require_http_methods`), creator-ownership (`403`) anti-IDOR checks, CSRF protection on every POST form, zero raw SQL or `|safe`, and `.env`-driven `SECRET_KEY` / `DEBUG` / `ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS` / `SECURE_COOKIES`.
 - **Data Integrity**: Database `UniqueConstraint` and `CheckConstraint` rules across all models, purposeful `on_delete` behaviors (`CASCADE`, `PROTECT`, `SET_NULL`), `transaction.atomic()` around multi-step saves/deletes, `select_related` / `prefetch_related` query optimization, and POST-only confirmation pages before deletion.
 
-## Setup
+## Deployment Steps Followed (Render + Supabase)
+
+1. **Hosted Database (Supabase PostgreSQL):** Provisioned a PostgreSQL database on Supabase (`sslmode=require`), applied all migrations (`python manage.py migrate`), seeded the 26 verified national officials (`python manage.py load_politicians`) and 50 civic dictionary terms / sources / news / claims (`python manage.py load_civic_data`), and created one test account per role.
+2. **Production Configuration (`deploy/production-settings`):**
+   - Added `gunicorn` and `whitenoise` to `requirements.txt`.
+   - Configured `WhiteNoiseMiddleware`, `STATIC_ROOT`, and `CompressedStaticFilesStorage` in `config/settings.py`.
+   - Configured `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` (auto-detecting `RENDER_EXTERNAL_HOSTNAME`), `SECURE_PROXY_SSL_HEADER`, and automatic `SESSION_COOKIE_SECURE` / `CSRF_COOKIE_SECURE` over HTTPS on Render.
+   - Added `build.sh` (`pip install -r requirements.txt`, `collectstatic --noinput`, `migrate --noinput`) and `render.yaml`.
+3. **Render Web Service Setup:**
+   - Created a free Render Web Service connected to `https://github.com/Ricksmer/Klaro-Cabatingan-Ricksmer-G1` on branch `main`.
+   - Set **Build Command** to `bash build.sh` and **Start Command** to `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`.
+   - Set environment variables in the Render dashboard: `PYTHON_VERSION=3.13.2`, `DEBUG=False`, `SECRET_KEY`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT=5432`.
+4. **Verification:** Deployed publicly over HTTPS at https://klaro-u2ud.onrender.com and verified login across roles, static assets (including Django Admin), core/civic CRUD, `403` ownership blocking, and custom `404` page on invalid URLs (`/politicians/99999/`).
+
+## Local Setup
 
 ### 1. Clone the repository
 
@@ -82,6 +112,7 @@ Copy `.env.example` to `.env` (in the same directory as `manage.py`) and fill in
 SECRET_KEY=
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
+CSRF_TRUSTED_ORIGINS=https://klaro-u2ud.onrender.com
 DB_NAME=postgres
 DB_USER=
 DB_PASSWORD=
@@ -106,9 +137,6 @@ python manage.py load_politicians
 python manage.py load_civic_data
 ```
 
-- `load_politicians` loads 26 verified 20th Congress profiles (President, Vice President, and Senators) linked to official sources.
-- `load_civic_data` loads 50 Philippine civic/legislative dictionary terms, 6 verified sources, 3 source-cited news entries, and 3 sample claim comparisons.
-
 ### 6. Run the development server
 
 ```bash
@@ -121,18 +149,8 @@ Open http://127.0.0.1:8000/.
 
 Klaro includes **31 automated Django test cases** (`16` core politician tests in `politicians/tests.py`, `10` civic module, bookmark, correction & summary report tests in `civic/tests.py`, and `5` standard account tests in `accounts/tests.py`).
 
-Run the entire test suite with:
-
 ```bash
 python manage.py test -v 2
-```
-
-Run tests for a specific app:
-
-```bash
-python manage.py test politicians -v 2
-python manage.py test civic -v 2
-python manage.py test accounts -v 2
 ```
 
 ## Project Structure
@@ -142,9 +160,11 @@ Klaro-Cabatingan-Ricksmer-G1/
 ├── accounts/          # Custom User model, auth/profile forms, views, role dashboards & Admin reports, tests
 ├── politicians/       # Politician, Party, Position, TermOfOffice models, formset, views, seed command, tests
 ├── civic/             # Source, Article, DictionaryTerm, Claim/ClaimSource, Bookmark, Correction models, views, seed, tests
-├── config/            # Django settings, root URLs, custom 400/403/404/500 error views
+├── config/            # Django settings (WhiteNoise/HTTPS), root URLs, custom 400/403/404/500 error views
 ├── templates/         # Shared layout, error pages, account, dashboard, politician & civic templates
-├── docs/              # SDD and increment progress reports (PD2, PD3, Progress Report)
+├── docs/              # Final SRS PDF, PD2, PD3, and Progress Reports
+├── build.sh           # Render build script (install, collectstatic, migrate)
+├── render.yaml        # Render deployment blueprint
 ├── manage.py
 ├── requirements.txt
 └── .env.example
