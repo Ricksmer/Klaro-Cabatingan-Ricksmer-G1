@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 132" width="200" height="132" fill="none" role="img" aria-label="Klaro Secondary Logo">
+  <defs>
+    <linearGradient id="subCard" x1="0" y1="0" x2="200" y2="132" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="subMark" x1="74" y1="14" x2="126" y2="66" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="55%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#3730a3"/>
+    </linearGradient>
+    <linearGradient id="subSpark" x1="106" y1="22" x2="118" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <!-- Sleek dark badge backdrop -->
+  <rect x="2" y="2" width="196" height="128" rx="18" fill="url(#subCard)" stroke="#334155" stroke-width="1.5"/>
+  <!-- Centered Logo Mark -->
+  <rect x="74" y="16" width="52" height="52" rx="14" fill="url(#subMark)"/>
+  <rect x="75" y="17" width="50" height="50" rx="13" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.2"/>
+  <rect x="87" y="27" width="6.5" height="30" rx="3.25" fill="#ffffff"/>
+  <path d="M96 41.5L108 28.5C109.3 27.1 111.5 27 112.9 28.3C114.3 29.6 114.4 31.8 113.1 33.2L102.6 44.4L96 41.5Z" fill="#ffffff"/>
+  <path d="M96.6 41.2L102.6 38.8L113.2 50.9C114.4 52.3 114.3 54.5 112.8 55.8C111.4 57 109.2 56.8 108 55.4L96.6 41.2Z" fill="#e0e7ff"/>
+  <circle cx="112.5" cy="29.2" r="3.6" fill="url(#subSpark)"/>
+  <!-- Stacked Uppercase Wordmark + Gold Rule -->
+  <text x="100" y="95" text-anchor="middle" fill="#f8fafc" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" font-size="22" font-weight="800" letter-spacing="0.22em">KLARO</text>
+  <rect x="76" y="102" width="48" height="2" rx="1" fill="#f59e0b"/>
+  <text x="100" y="117" text-anchor="middle" fill="#94a3b8" font-family="'Inter', -apple-system, sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.2em">PUBLIC CLARITY</text>
+</svg>

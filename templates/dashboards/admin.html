@@ -114,11 +114,10 @@
   </div>
 </div>
 
-<div class="card">
-  <div class="page-heading">
-    <div><p class="eyebrow">Workspace</p><h2>Administrative tools</h2></div>
-  </div>
-  <div class="action-grid">
+<div class="page-heading" style="margin-top:var(--space-6);">
+  <div><p class="eyebrow">Workspace</p><h2>Administrative tools</h2></div>
+</div>
+<div class="action-grid cols-3">
     {% if user.is_staff %}
     <a class="action-card" href="{% url 'admin:index' %}">
       <div><span class="action-icon"><i data-lucide="users" aria-hidden="true"></i></span><h3>User management</h3><p>Create editors and manage account roles and permissions.</p></div>
@@ -149,6 +148,5 @@
       <div><span class="action-icon"><i data-lucide="inbox" aria-hidden="true"></i></span><h3>Correction review queue</h3><p>Approve or reject pending corrections submitted by editors ({{ pending_corrections }} pending).</p></div>
       <span class="action-link">Review corrections<i data-lucide="arrow-right" aria-hidden="true"></i></span>
     </a>
-  </div>
 </div>
 {% endblock %}

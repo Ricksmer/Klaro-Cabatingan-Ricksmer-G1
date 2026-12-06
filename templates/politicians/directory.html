@@ -30,8 +30,8 @@
     {% with term=p.current_term %}
     <a class="politician-card" href="{% url 'politicians:detail' p.pk %}">
       <div class="politician-card-head">
-      {% if p.has_photo %}
-        <img class="avatar" src="{{ p.photo.url }}" alt="Photo of {{ p.full_name }}">
+      {% if p.photo_url %}
+        <img class="avatar" src="{{ p.photo_url }}" alt="Photo of {{ p.full_name }}" loading="lazy">
       {% else %}
         <div class="avatar" aria-hidden="true">{{ p.first_name|slice:":1" }}{{ p.last_name|slice:":1" }}</div>
       {% endif %}
