@@ -6,21 +6,51 @@
 <div class="auth-layout">
   <section class="auth-story">
     <div class="auth-story-inner">
-      <p class="eyebrow">Civic clarity</p>
+      <span class="auth-badge"><i data-lucide="sparkles" aria-hidden="true"></i>Civic Clarity for Every Filipino</span>
       <h1>Stay informed. Stay involved.</h1>
-      <p>Create an account to follow public service and civic information in one place.</p>
+      <p class="auth-lead">Create a free Citizen account to browse verified public official profiles, trace news back to primary sources, and save bookmarks.</p>
+      <ul class="auth-features">
+        <li class="auth-feature">
+          <span class="auth-feature-icon"><i data-lucide="bookmark" aria-hidden="true"></i></span>
+          <div>
+            <strong>Personal Civic Bookmarks</strong>
+            <span>Save politicians, governance news, and dictionary terms to revisit anytime.</span>
+          </div>
+        </li>
+        <li class="auth-feature">
+          <span class="auth-feature-icon"><i data-lucide="newspaper" aria-hidden="true"></i></span>
+          <div>
+            <strong>Source-Cited Governance News</strong>
+            <span>Every published entry links directly to verifiable primary references.</span>
+          </div>
+        </li>
+        <li class="auth-feature">
+          <span class="auth-feature-icon"><i data-lucide="lock" aria-hidden="true"></i></span>
+          <div>
+            <strong>Private &amp; Secure Account</strong>
+            <span>Role-based access control with hashed credentials and your own profile settings.</span>
+          </div>
+        </li>
+      </ul>
     </div>
   </section>
   <section class="auth-panel">
     <div class="auth-card">
+      {% for message in messages %}
+        <div class="alert {{ message.tags }}" role="status">
+          {% if 'success' in message.tags %}<i data-lucide="circle-check" aria-hidden="true"></i>{% else %}<i data-lucide="circle-alert" aria-hidden="true"></i>{% endif %}
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
       <div class="card">
         <p class="eyebrow">Join Klaro</p>
         <h1>Create an account</h1>
+        <p class="auth-sub">Register as a Citizen to explore all published civic records.</p>
         <form method="post" novalidate>
           {% csrf_token %}
           {% include '_form_fields.html' %}
           <div class="form-actions">
-            <button type="submit" class="btn"><i data-lucide="user-plus" aria-hidden="true"></i>Create account</button>
+            <button type="submit" class="btn" data-loading-text="Creating account..."><i data-lucide="user-plus" aria-hidden="true"></i>Create account</button>
           </div>
         </form>
       </div>

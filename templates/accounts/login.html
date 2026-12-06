@@ -6,22 +6,52 @@
 <div class="auth-layout">
   <section class="auth-story">
     <div class="auth-story-inner">
-      <p class="eyebrow">Public accountability</p>
+      <span class="auth-badge"><i data-lucide="shield-check" aria-hidden="true"></i>Philippine Civic Accountability</span>
       <h1>Know who serves, and how.</h1>
-      <p>A clearer view of Filipino public officials, their offices, and their terms.</p>
+      <p class="auth-lead">A verified, source-cited portal for exploring Filipino national officials, governance news, civic terms, and public claims—all in one place.</p>
+      <ul class="auth-features">
+        <li class="auth-feature">
+          <span class="auth-feature-icon"><i data-lucide="landmark" aria-hidden="true"></i></span>
+          <div>
+            <strong>20th Congress Officials Directory</strong>
+            <span>Verified profiles of the President, Vice President, and 24 Senators with term histories and party affiliations.</span>
+          </div>
+        </li>
+        <li class="auth-feature">
+          <span class="auth-feature-icon"><i data-lucide="scale" aria-hidden="true"></i></span>
+          <div>
+            <strong>Neutral Claim Comparisons</strong>
+            <span>Compare public claims side by side against supporting and conflicting references—never a verdict.</span>
+          </div>
+        </li>
+        <li class="auth-feature">
+          <span class="auth-feature-icon"><i data-lucide="book-open" aria-hidden="true"></i></span>
+          <div>
+            <strong>Plain-Language Civic Dictionary</strong>
+            <span>50+ legislative and constitutional terms explained clearly for students, voters, and citizens.</span>
+          </div>
+        </li>
+      </ul>
     </div>
   </section>
   <section class="auth-panel">
     <div class="auth-card">
+      {% for message in messages %}
+        <div class="alert {{ message.tags }}" role="status">
+          {% if 'success' in message.tags %}<i data-lucide="circle-check" aria-hidden="true"></i>{% else %}<i data-lucide="circle-alert" aria-hidden="true"></i>{% endif %}
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
       <div class="card">
         <p class="eyebrow">Welcome back</p>
         <h1>Log in to Klaro</h1>
+        <p class="auth-sub">Enter your email and password to access the civic portal.</p>
         <form method="post" novalidate>
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ next }}">
           {% include '_form_fields.html' %}
           <div class="form-actions">
-            <button type="submit" class="btn"><i data-lucide="log-in" aria-hidden="true"></i>Log in</button>
+            <button type="submit" class="btn" data-loading-text="Logging in..."><i data-lucide="log-in" aria-hidden="true"></i>Log in</button>
           </div>
         </form>
       </div>
