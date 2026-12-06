@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 64" width="232" height="64" fill="none" role="img" aria-label="Klaro Main Logo">
+  <defs>
+    <linearGradient id="mainBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="55%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1e40af"/>
+    </linearGradient>
+    <linearGradient id="mainSpark" x1="36" y1="16" x2="50" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <!-- Logo Mark -->
+  <rect x="4" y="6" width="52" height="52" rx="14" fill="url(#mainBg)"/>
+  <rect x="5" y="7" width="50" height="50" rx="13" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.2"/>
+  <rect x="17" y="17" width="6.5" height="30" rx="3.25" fill="#ffffff"/>
+  <path d="M26 31.5L38 18.5C39.3 17.1 41.5 17 42.9 18.3C44.3 19.6 44.4 21.8 43.1 23.2L32.6 34.4L26 31.5Z" fill="#ffffff"/>
+  <path d="M26.6 31.2L32.6 28.8L43.2 40.9C44.4 42.3 44.3 44.5 42.8 45.8C41.4 47 39.2 46.8 38 45.4L26.6 31.2Z" fill="#dbeafe"/>
+  <circle cx="42.5" cy="19.2" r="3.6" fill="url(#mainSpark)"/>
+  <!-- Wordmark -->
+  <text x="70" y="38" fill="#0f172a" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="31" font-weight="800" letter-spacing="-0.035em">Klaro</text>
+  <text x="71" y="53" fill="#64748b" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.18em">CIVIC PORTAL</text>
+</svg>
