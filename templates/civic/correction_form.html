@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} | Klaro{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Editorial governance</p>
+    <h1>{{ title }}</h1>
+    <p>Select <strong>exactly one</strong> target record (Politician, News entry, Dictionary term, or Claim) and describe the correction needed (BR-22).</p>
+  </div>
+</div>
+<div class="card compact">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include '_form_fields.html' %}
+    <div class="form-actions">
+      <button type="submit" class="btn"><i data-lucide="send" aria-hidden="true"></i>Submit correction</button>
+      <a class="btn secondary" href="{% url 'civic:correction_list' %}"><i data-lucide="x" aria-hidden="true"></i>Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Claim Comparison | {{ claim.politician.full_name }} | Klaro{% endblock %}
+{% block nav_claims %}active{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'civic:claim_list' %}"><i data-lucide="arrow-left" aria-hidden="true"></i>Back to claims</a>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:.75rem;">
+    <p class="eyebrow" style="margin:0;">Claim by <a href="{% url 'politicians:detail' claim.politician.pk %}">{{ claim.politician.full_name }}</a></p>
+    {% if user.role == 'admin' or user.role == 'editor' %}
+      <span class="status-badge status-{{ claim.status|lower }}">{{ claim.get_status_display }}</span>
+    {% endif %}
+  </div>
+  <h1 style="font-size:clamp(1.5rem,3vw,2.1rem);margin-bottom:var(--space-4);">“{{ claim.claim_text }}”</h1>
+  <div class="alert" role="note" style="margin-bottom:var(--space-5);">
+    <i data-lucide="scale" aria-hidden="true"></i>
+    <span>Klaro presents cited sources side by side without issuing a true or false verdict so citizens can review the original records directly.</span>
+  </div>
+  <div class="claim-columns">
+    <div class="claim-col supports">
+      <strong>Supporting sources ({{ claim.supporting_sources|length }})</strong>
+      {% for cs in claim.supporting_sources %}
+        <a href="{{ cs.source.url }}" target="_blank" rel="noopener noreferrer">{{ cs.source.title }} ↗</a>
+      {% empty %}
+        <span style="color:var(--muted);">No supporting sources linked yet.</span>
+      {% endfor %}
+    </div>
+    <div class="claim-col conflicts">
+      <strong>Conflicting sources ({{ claim.conflicting_sources|length }})</strong>
+      {% for cs in claim.conflicting_sources %}
+        <a href="{{ cs.source.url }}" target="_blank" rel="noopener noreferrer">{{ cs.source.title }} ↗</a>
+      {% empty %}
+        <span style="color:var(--muted);">No conflicting sources linked yet.</span>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="form-actions">
+  {% if user.role == 'editor' %}
+    <a class="btn secondary" href="{% url 'civic:correction_submit' %}?claim={{ claim.pk }}"><i data-lucide="flag" aria-hidden="true"></i>Submit correction</a>
+  {% endif %}
+  {% if user.role == 'admin' or user.role == 'editor' and claim.created_by_id == user.id %}
+    <a class="btn" href="{% url 'civic:claim_edit' claim.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit claim</a>
+    <a class="btn danger" href="{% url 'civic:claim_delete' claim.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+  {% endif %}
+</div>
+{% endblock %}

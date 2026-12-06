@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Delete News Entry | Klaro{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <p class="eyebrow">Confirm deletion</p>
+  <h1>Delete news entry</h1>
+  <p>Are you sure you want to permanently delete <strong>{{ article.title }}</strong>?</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-actions">
+      <button type="submit" class="btn danger"><i data-lucide="trash-2" aria-hidden="true"></i>Delete entry</button>
+      <a class="btn secondary" href="{% url 'civic:article_manage' %}"><i data-lucide="x" aria-hidden="true"></i>Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

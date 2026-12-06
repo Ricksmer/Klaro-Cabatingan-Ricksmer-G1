@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Delete Civic Term | Klaro{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <p class="eyebrow">Confirm deletion</p>
+  <h1>Delete term</h1>
+  <p>Are you sure you want to permanently delete <strong>{{ term.term }}</strong>?</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-actions">
+      <button type="submit" class="btn danger"><i data-lucide="trash-2" aria-hidden="true"></i>Delete term</button>
+      <a class="btn secondary" href="{% url 'civic:dictionary_manage' %}"><i data-lucide="x" aria-hidden="true"></i>Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

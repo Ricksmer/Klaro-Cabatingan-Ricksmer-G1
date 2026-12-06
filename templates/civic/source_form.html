@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} | Klaro{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Reference library</p><h1>{{ title }}</h1></div>
+</div>
+<div class="card compact">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include '_form_fields.html' %}
+    <div class="form-actions">
+      <button type="submit" class="btn"><i data-lucide="save" aria-hidden="true"></i>Save source</button>
+      <a class="btn secondary" href="{% url 'civic:source_list' %}"><i data-lucide="x" aria-hidden="true"></i>Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

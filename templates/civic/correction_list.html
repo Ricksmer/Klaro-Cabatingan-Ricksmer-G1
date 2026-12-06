@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% block title %}Correction Queue | Klaro{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Editorial governance</p>
+    <h1>Correction queue</h1>
+    <p>
+      {% if user.role == 'admin' %}
+        Review pending corrections submitted by Content Editors and mark each as Approved or Rejected (BR-24, BR-25).
+      {% else %}
+        Track corrections you submitted and submit new factual or source-update requests for Administrator review (BR-23).
+      {% endif %}
+    </p>
+  </div>
+  {% if user.role == 'editor' %}
+    <a class="btn" href="{% url 'civic:correction_submit' %}"><i data-lucide="plus" aria-hidden="true"></i>Submit correction</a>
+  {% endif %}
+</div>
+
+<div class="card search-panel" style="padding:var(--space-4) var(--space-5);">
+  <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
+    <span class="stat-label" style="margin-right:.4rem;">Filter status:</span>
+    <a class="btn {% if not selected_status %}{% else %}secondary{% endif %}" style="min-height:36px;padding:.35rem .75rem;" href="{% url 'civic:correction_list' %}">All</a>
+    <a class="btn {% if selected_status == 'PENDING' %}{% else %}secondary{% endif %}" style="min-height:36px;padding:.35rem .75rem;" href="?status=PENDING">Pending</a>
+    <a class="btn {% if selected_status == 'APPROVED' %}{% else %}secondary{% endif %}" style="min-height:36px;padding:.35rem .75rem;" href="?status=APPROVED">Approved</a>
+    <a class="btn {% if selected_status == 'REJECTED' %}{% else %}secondary{% endif %}" style="min-height:36px;padding:.35rem .75rem;" href="?status=REJECTED">Rejected</a>
+  </div>
+</div>
+
+<div class="card">
+  {% if corrections %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Target</th>
+          <th>Description</th>
+          <th>Submitted by</th>
+          <th>Status</th>
+          <th>Review</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in corrections %}
+          <tr>
+            <td><strong>#{{ c.pk }}</strong></td>
+            <td>
+              <span class="stat-label">{{ c.target_type }}</span><br>
+              <strong>{{ c.target_label|truncatechars:45 }}</strong>
+            </td>
+            <td>{{ c.description }}</td>
+            <td>
+              {{ c.submitted_by.username }}<br>
+              <small style="color:var(--muted);">{{ c.created_at|date:"M j, Y H:i" }}</small>
+            </td>
+            <td>
+              <span class="status-badge {% if c.status == 'APPROVED' %}status-published{% elif c.status == 'REJECTED' %}status-flagged{% else %}status-draft{% endif %}">
+                {{ c.get_status_display }}
+              </span>
+            </td>
+            <td>
+              {% if c.status == 'PENDING' %}
+                {% if user.role == 'admin' %}
+                  <div style="display:flex;gap:.4rem;flex-wrap:wrap;">
+                    <form method="post" action="{% url 'civic:correction_review' c.pk %}" class="inline">
+                      {% csrf_token %}
+                      <input type="hidden" name="decision" value="APPROVED">
+                      <button type="submit" class="btn" style="min-height:34px;padding:.3rem .65rem;font-size:.82rem;">Approve</button>
+                    </form>
+                    <form method="post" action="{% url 'civic:correction_review' c.pk %}" class="inline">
+                      {% csrf_token %}
+                      <input type="hidden" name="decision" value="REJECTED">
+                      <button type="submit" class="btn danger" style="min-height:34px;padding:.3rem .65rem;font-size:.82rem;">Reject</button>
+                    </form>
+                  </div>
+                {% else %}
+                  <span style="color:var(--muted);font-size:.86rem;">Awaiting admin review</span>
+                {% endif %}
+              {% else %}
+                <span style="font-size:.86rem;">
+                  By <strong>{{ c.reviewed_by.username }}</strong><br>
+                  <small style="color:var(--muted);">{{ c.reviewed_at|date:"M j, Y H:i" }}</small>
+                </span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state-inner">
+        <span class="empty-state-icon"><i data-lucide="inbox" aria-hidden="true"></i></span>
+        <h2>No corrections in queue</h2>
+        <p>{% if user.role == 'editor' %}Submit a correction whenever a politician record, news entry, term, or claim needs review.{% else %}Submitted editor corrections will appear here for approval or rejection.{% endif %}</p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

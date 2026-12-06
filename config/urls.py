@@ -7,6 +7,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('accounts.urls')),
     path('politicians/', include('politicians.urls')),
+    path('civic/', include('civic.urls')),
 ]
 
 handler400 = 'config.views.error_400'

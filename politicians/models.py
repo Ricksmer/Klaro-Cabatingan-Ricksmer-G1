@@ -53,6 +53,11 @@ class Position(models.Model):
 
 
 class Politician(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        PUBLISHED = 'PUBLISHED', 'Published'
+        FLAGGED = 'FLAGGED', 'Flagged'
+
     first_name = models.CharField(
         max_length=100,
         validators=[MinLengthValidator(2), NAME_VALIDATOR],
@@ -73,6 +78,12 @@ class Politician(models.Model):
         validators=[MinLengthValidator(20, 'Biography must be at least 20 characters long.')],
     )
     photo = models.ImageField(upload_to='politician_photos/', blank=True, null=True)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+    view_count = models.PositiveIntegerField(default=0)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -91,6 +102,14 @@ class Politician(models.Model):
                 Lower('last_name'),
                 'birth_date',
                 name='unique_politician_identity',
+            ),
+            CheckConstraint(
+                condition=Q(view_count__gte=0),
+                name='politician_view_count_non_negative',
+            ),
+            CheckConstraint(
+                condition=Q(status__in=['DRAFT', 'PUBLISHED', 'FLAGGED']),
+                name='politician_valid_status',
             ),
         ]
 
