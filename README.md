@@ -23,11 +23,11 @@ Use these test accounts to evaluate every role on the deployed site (test passwo
 
 ## Tech Stack
 
-- **Backend & Frontend:** Full-stack Django 6.1 (Django templates, custom responsive CSS, Lucide icons)
-- **Production Server & Static Files:** Gunicorn (`gunicorn`) + WhiteNoise (`whitenoise`) over HTTPS on Render
+- **Backend & Frontend:** Full-stack Django 6.1 (Django templates, Plus Jakarta Sans & Inter typography, left sidebar navigation, Light/Dark theme toggle, custom SVG brand logos, Lucide icons)
+- **Production Server & Static Files:** Gunicorn (`gunicorn`) + WhiteNoise (`whitenoise`) serving compressed static assets and 26 official politician portraits over HTTPS on Render
 - **Database:** PostgreSQL hosted on Supabase (`sslmode=require`), with automatic in-memory SQLite support for automated tests
 - **Authentication & Security:** Django built-in auth (PBKDF2 hashed passwords, CSRF, `HttpOnly` / `SameSite=Lax` / `Secure` cookies on HTTPS, view-level role & ownership enforcement)
-- **Media:** Pillow (profile and politician photo uploads with graceful initials-avatar fallback)
+- **Media:** Pillow (custom profile/politician photo uploads with bundled official portraits and initials-avatar fallback)
 
 ## Implemented Features (100% of SDD F-01 to F-10)
 
@@ -161,8 +161,9 @@ Klaro-Cabatingan-Ricksmer-G1/
 ├── politicians/       # Politician, Party, Position, TermOfOffice models, formset, views, seed command, tests
 ├── civic/             # Source, Article, DictionaryTerm, Claim/ClaimSource, Bookmark, Correction models, views, seed, tests
 ├── config/            # Django settings (WhiteNoise/HTTPS), root URLs, custom 400/403/404/500 error views
-├── templates/         # Shared layout, error pages, account, dashboard, politician & civic templates
-├── docs/              # Final SRS PDF, PD2, PD3, and Progress Reports
+├── templates/         # Shared sidebar layout, error pages, account, dashboard, politician & civic templates
+├── static/img/        # Klaro SVG brand logos (mark, main, sub) and 26 official politician portraits
+├── docs/              # Final SDD PDF/DOCX (Klaro-Cabatingan-Ricksmer-G1-SDD.pdf), PD2, PD3, and Progress Reports
 ├── build.sh           # Render build script (install, collectstatic, migrate)
 ├── render.yaml        # Render deployment blueprint
 ├── manage.py
