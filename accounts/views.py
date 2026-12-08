@@ -6,6 +6,9 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from civic.models import Article, Bookmark, Claim, Correction, DictionaryTerm, Source
+from politicians.models import Party, Politician, Position
+
 from .decorators import role_required
 from .forms import EmailLoginForm, ProfileForm, RegisterForm
 from .models import User
@@ -75,19 +78,53 @@ def admin_dashboard(request):
         editor_count=Count('id', filter=Q(role=User.Role.EDITOR)),
         citizen_count=Count('id', filter=Q(role=User.Role.CITIZEN)),
     )
+    context.update({
+        'politician_count': Politician.objects.count(),
+        'party_count': Party.objects.count(),
+        'source_count': Source.objects.count(),
+        'article_count': Article.objects.count(),
+        'term_count': DictionaryTerm.objects.count(),
+        'claim_count': Claim.objects.count(),
+        'officials_by_position': (
+            Position.objects.annotate(official_count=Count('terms__politician', distinct=True))
+            .order_by('rank')
+        ),
+        'officials_by_party': (
+            Party.objects.annotate(official_count=Count('politicians', distinct=True))
+            .order_by('-official_count', 'name')
+        ),
+        'independent_count': Politician.objects.filter(party__isnull=True).count(),
+        'top_politicians': Politician.objects.select_related('party').order_by('-view_count', 'last_name')[:5],
+        'top_terms': DictionaryTerm.objects.order_by('-view_count', 'term')[:5],
+        'pending_corrections': Correction.objects.filter(status=Correction.ReviewStatus.PENDING).count(),
+        'bookmark_count': Bookmark.objects.count(),
+    })
     return render(request, 'dashboards/admin.html', context)
 
 
 @require_GET
 @role_required(User.Role.EDITOR)
 def editor_dashboard(request):
-    return render(request, 'dashboards/editor.html')
+    my_pending_corrections = Correction.objects.filter(
+        submitted_by=request.user,
+        status=Correction.ReviewStatus.PENDING,
+    ).count()
+    return render(
+        request,
+        'dashboards/editor.html',
+        {'my_pending_corrections': my_pending_corrections},
+    )
 
 
 @require_GET
 @role_required(User.Role.CITIZEN)
 def citizen_dashboard(request):
-    return render(request, 'dashboards/citizen.html')
+    saved_bookmarks = Bookmark.objects.filter(user=request.user).count()
+    return render(
+        request,
+        'dashboards/citizen.html',
+        {'saved_bookmarks': saved_bookmarks},
+    )
 
 
 # ---- Profile (always the logged-in user's own; no ID in the URL) ----

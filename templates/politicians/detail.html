@@ -5,15 +5,20 @@
 {% with term=politician.current_term %}
 <div class="card">
   <div class="detail-hero">
-    {% if politician.has_photo %}
-      <img class="avatar" src="{{ politician.photo.url }}" alt="Photo of {{ politician.full_name }}">
+    {% if politician.photo_url %}
+      <img class="avatar" src="{{ politician.photo_url }}" alt="Photo of {{ politician.full_name }}">
     {% else %}
       <div class="avatar" aria-hidden="true">{{ politician.first_name|slice:":1" }}{{ politician.last_name|slice:":1" }}</div>
     {% endif %}
     <div class="detail-name">
       <p class="eyebrow">Public profile</p>
       <h1>{{ politician.full_name }}</h1>
-      {% if term %}<span class="position-badge"><i data-lucide="landmark" aria-hidden="true"></i>{{ term.position.name }}</span>{% endif %}
+      <div style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;">
+        {% if term %}<span class="position-badge"><i data-lucide="landmark" aria-hidden="true"></i>{{ term.position.name }}</span>{% endif %}
+        {% if user.role == 'admin' or user.role == 'editor' %}
+          <span class="status-badge status-{{ politician.status|lower }}">{{ politician.get_status_display }}</span>
+        {% endif %}
+      </div>
       <dl class="profile-facts" style="margin-top:1.25rem;">
         <div class="fact-row"><dt><i data-lucide="flag" aria-hidden="true"></i>Party</dt><dd>{{ politician.party.name|default:"Independent" }}</dd></div>
         <div class="fact-row"><dt><i data-lucide="calendar-range" aria-hidden="true"></i>Term of office</dt>
@@ -25,6 +30,7 @@
         </div>
         <div class="fact-row"><dt><i data-lucide="cake" aria-hidden="true"></i>Birth date</dt><dd>{{ politician.birth_date|date:"F j, Y" }}</dd></div>
         <div class="fact-row"><dt><i data-lucide="clock-3" aria-hidden="true"></i>Age</dt><dd>{{ politician.birth_date|timesince }}</dd></div>
+        <div class="fact-row"><dt><i data-lucide="eye" aria-hidden="true"></i>Profile views</dt><dd>{{ politician.view_count }}</dd></div>
       </dl>
     </div>
   </div>
@@ -32,14 +38,80 @@
 
 <div class="card">
   <h2>Biography</h2>
-  {{ politician.biography|linebreaks }}
+  <div class="biography">{{ politician.biography|linebreaks }}</div>
 </div>
 
-{% if user.role == 'admin' or user.role == 'editor' and politician.created_by_id == user.id %}
-<div class="form-actions">
-  <a class="btn" href="{% url 'politicians:edit' politician.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit profile</a>
-  <a class="btn danger" href="{% url 'politicians:delete' politician.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+<div class="card">
+  <h2>Verified sources</h2>
+  {% if politician.politician_sources.all %}
+    <ul class="source-list">
+      {% for link in politician.politician_sources.all %}
+        <li>
+          <i data-lucide="external-link" aria-hidden="true"></i>
+          <a href="{{ link.source.url }}" target="_blank" rel="noopener noreferrer">{{ link.source.title }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p style="margin:.6rem 0 0;color:var(--muted);">No linked sources recorded yet.</p>
+  {% endif %}
 </div>
-{% endif %}
+
+<div class="card">
+  <div class="page-heading" style="margin-bottom:var(--space-4);">
+    <div>
+      <p class="eyebrow">Claim comparison</p>
+      <h2>Public claims &amp; cited sources</h2>
+    </div>
+    <a class="btn secondary" href="{% url 'civic:claim_list' %}?politician={{ politician.pk }}"><i data-lucide="scale" aria-hidden="true"></i>View all claims</a>
+  </div>
+  {% if politician.claims.all %}
+    <p style="margin:0 0 var(--space-4);color:var(--muted);font-size:.9rem;">Klaro places each claim beside supporting and conflicting references so citizens can evaluate the evidence independently without an automated verdict.</p>
+    {% for claim in politician.claims.all %}
+      <div class="claim-block">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;margin-bottom:.75rem;">
+          <p style="margin:0;font-weight:700;color:var(--blue-950);">“{{ claim.claim_text }}”</p>
+          <a href="{% url 'civic:claim_detail' claim.pk %}" style="white-space:nowrap;font-weight:700;font-size:.88rem;">Compare sources →</a>
+        </div>
+        <div class="claim-columns">
+          <div class="claim-col supports">
+            <strong>Supporting sources ({{ claim.supporting_sources|length }})</strong>
+            {% for cs in claim.supporting_sources %}
+              <a href="{{ cs.source.url }}" target="_blank" rel="noopener noreferrer">{{ cs.source.title }}</a>
+            {% empty %}
+              <span style="color:var(--muted);font-size:.86rem;">None linked</span>
+            {% endfor %}
+          </div>
+          <div class="claim-col conflicts">
+            <strong>Conflicting sources ({{ claim.conflicting_sources|length }})</strong>
+            {% for cs in claim.conflicting_sources %}
+              <a href="{{ cs.source.url }}" target="_blank" rel="noopener noreferrer">{{ cs.source.title }}</a>
+            {% empty %}
+              <span style="color:var(--muted);font-size:.86rem;">None linked</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p style="margin:0;color:var(--muted);">No published claims recorded for this official yet.</p>
+  {% endif %}
+</div>
+
+<div class="form-actions">
+  <form method="post" action="{% url 'civic:bookmark_toggle' 'politician' politician.pk %}" class="inline">
+    {% csrf_token %}
+    <button type="submit" class="btn {% if is_bookmarked %}secondary{% endif %}">
+      <i data-lucide="bookmark" aria-hidden="true"></i>{% if is_bookmarked %}Saved in bookmarks{% else %}Save bookmark{% endif %}
+    </button>
+  </form>
+  {% if user.role == 'editor' %}
+    <a class="btn secondary" href="{% url 'civic:correction_submit' %}?politician={{ politician.pk }}"><i data-lucide="flag" aria-hidden="true"></i>Submit correction</a>
+  {% endif %}
+  {% if user.role == 'admin' or user.role == 'editor' and politician.created_by_id == user.id %}
+    <a class="btn" href="{% url 'politicians:edit' politician.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit profile</a>
+    <a class="btn danger" href="{% url 'politicians:delete' politician.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+  {% endif %}
+</div>
 {% endwith %}
 {% endblock %}

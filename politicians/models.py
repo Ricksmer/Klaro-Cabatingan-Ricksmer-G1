@@ -1,4 +1,5 @@
 from datetime import date
+import re
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -11,6 +12,7 @@ from django.core.validators import (
 from django.db import models
 from django.db.models import CheckConstraint, F, Q, UniqueConstraint
 from django.db.models.functions import Lower
+from django.templatetags.static import static
 
 NAME_VALIDATOR = RegexValidator(
     r"^[A-Za-zÀ-ÖØ-öø-ÿÑñ][A-Za-zÀ-ÖØ-öø-ÿÑñ\s.'\-]*$",
@@ -53,6 +55,11 @@ class Position(models.Model):
 
 
 class Politician(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        PUBLISHED = 'PUBLISHED', 'Published'
+        FLAGGED = 'FLAGGED', 'Flagged'
+
     first_name = models.CharField(
         max_length=100,
         validators=[MinLengthValidator(2), NAME_VALIDATOR],
@@ -73,6 +80,12 @@ class Politician(models.Model):
         validators=[MinLengthValidator(20, 'Biography must be at least 20 characters long.')],
     )
     photo = models.ImageField(upload_to='politician_photos/', blank=True, null=True)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+    view_count = models.PositiveIntegerField(default=0)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -92,6 +105,14 @@ class Politician(models.Model):
                 'birth_date',
                 name='unique_politician_identity',
             ),
+            CheckConstraint(
+                condition=Q(view_count__gte=0),
+                name='politician_view_count_non_negative',
+            ),
+            CheckConstraint(
+                condition=Q(status__in=['DRAFT', 'PUBLISHED', 'FLAGGED']),
+                name='politician_valid_status',
+            ),
         ]
 
     @property
@@ -106,6 +127,16 @@ class Politician(models.Model):
             return self.photo.storage.exists(self.photo.name)
         except OSError:
             return False
+
+    @property
+    def photo_url(self):
+        if self.has_photo:
+            return self.photo.url
+        slug = re.sub(r'[^a-z0-9]+', '-', self.full_name.lower()).strip('-')
+        rel_path = f'img/politicians/{slug}.jpg'
+        if (settings.BASE_DIR / 'static' / rel_path).is_file():
+            return static(rel_path)
+        return None
 
     @property
     def current_term(self):

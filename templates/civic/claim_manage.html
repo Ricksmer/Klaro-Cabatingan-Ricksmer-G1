@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Manage Claims | Klaro{% endblock %}
+{% block nav_claims %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Editorial workspace</p><h1>Claim comparisons</h1></div>
+  <div class="form-actions" style="margin-top:0;">
+    <a class="btn secondary" href="{% url 'civic:source_list' %}"><i data-lucide="link-2" aria-hidden="true"></i>Sources</a>
+    <a class="btn" href="{% url 'civic:claim_add' %}"><i data-lucide="plus" aria-hidden="true"></i>Add claim</a>
+  </div>
+</div>
+<div class="card">
+  {% if claims %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Politician</th><th>Claim</th><th>Sources</th><th>Status</th><th>Added by</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for c in claims %}
+        <tr>
+          <td>{{ c.politician.full_name }}</td>
+          <td>{{ c.claim_text|truncatechars:70 }}</td>
+          <td>{{ c.supporting_sources|length }} supports / {{ c.conflicting_sources|length }} conflicts</td>
+          <td><span class="status-badge status-{{ c.status|lower }}">{{ c.get_status_display }}</span></td>
+          <td>{{ c.created_by.username|default:"—" }}</td>
+          <td>
+            <div class="row-actions">
+              <a href="{% url 'civic:claim_detail' c.pk %}"><i data-lucide="eye" aria-hidden="true"></i>View</a>
+              {% if user.role == 'admin' or c.created_by_id == user.id %}
+                <a href="{% url 'civic:claim_edit' c.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit</a>
+                <a class="danger-link" href="{% url 'civic:claim_delete' c.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state-inner">
+        <span class="empty-state-icon"><i data-lucide="scale" aria-hidden="true"></i></span>
+        <h2>No claim comparisons yet</h2>
+        <p>Add a politician’s claim and attach supporting or conflicting references.</p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Civic Dictionary | Klaro{% endblock %}
+{% block nav_dictionary %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Civic literacy</p>
+    <h1>Civic dictionary</h1>
+    <p>Plain-language explanations of Philippine constitutional, legislative, and governance terms.</p>
+  </div>
+  {% if user.role == 'admin' or user.role == 'editor' %}
+    <a class="btn" href="{% url 'civic:dictionary_manage' %}"><i data-lucide="pencil-ruler" aria-hidden="true"></i>Manage terms</a>
+  {% endif %}
+</div>
+
+<div class="card search-panel">
+  <form method="get" class="search-form" style="grid-template-columns:1fr auto auto;">
+    <div class="field">
+      <label for="q"><i data-lucide="search" aria-hidden="true"></i>Search dictionary</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="e.g., bicameral, impeachment, SALN, veto">
+    </div>
+    <button type="submit" class="btn"><i data-lucide="search" aria-hidden="true"></i>Search</button>
+    {% if q or selected_letter %}
+      <a class="btn secondary" href="{% url 'civic:dictionary_list' %}">Clear</a>
+    {% endif %}
+  </form>
+  <div class="letter-bar" aria-label="Filter by starting letter">
+    <a href="{% url 'civic:dictionary_list' %}" class="{% if not selected_letter %}active{% endif %}">All</a>
+    {% for ch in letters %}
+      <a href="?letter={{ ch }}" class="{% if selected_letter == ch %}active{% endif %}">{{ ch }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<p class="results-line">
+  <span>Showing {{ terms|length }} civic term{{ terms|length|pluralize }}{% if q %} matching “{{ q }}”{% endif %}{% if selected_letter %} starting with “{{ selected_letter }}”{% endif %}.</span>
+</p>
+
+{% if terms %}
+  <div class="directory-grid">
+    {% for term in terms %}
+      <a class="politician-card" href="{% url 'civic:dictionary_detail' term.pk %}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem;margin-bottom:.5rem;">
+          <h2>{{ term.term }}</h2>
+          {% if user.role == 'admin' or user.role == 'editor' %}
+            <span class="status-badge status-{{ term.status|lower }}">{{ term.get_status_display }}</span>
+          {% endif %}
+        </div>
+        <p style="margin:0;color:var(--muted);font-size:.92rem;">{{ term.definition|truncatewords:24 }}</p>
+        <div class="politician-card-meta">
+          <p><strong>{{ term.view_count }}</strong> view{{ term.view_count|pluralize }}</p>
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card empty-state">
+    <div class="empty-state-inner">
+      <span class="empty-state-icon"><i data-lucide="book-open" aria-hidden="true"></i></span>
+      <h2>No civic terms found</h2>
+      <p>Try another search term or browse all letters.</p>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

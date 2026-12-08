@@ -2,12 +2,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.decorators import role_required
 from accounts.models import User
+from civic.models import Bookmark, Claim, ContentStatus
 
 from .forms import PartyForm, PoliticianForm, TermOfOfficeFormSet
 from .models import Party, Politician, Position, TermOfOffice
@@ -199,6 +200,8 @@ def directory(request):
         .annotate(rank=Subquery(latest_rank))
         .order_by('rank', 'last_name', 'first_name')
     )
+    if request.user.role not in EDITOR_ROLES:
+        politicians = politicians.filter(status=Politician.Status.PUBLISHED)
 
     for word in q.split()[:MAX_SEARCH_WORDS]:
         politicians = politicians.filter(
@@ -226,8 +229,24 @@ def directory(request):
 @require_GET
 @login_required
 def detail(request, pk):
-    politician = get_object_or_404(
-        Politician.objects.select_related('party', 'created_by').prefetch_related('terms__position'),
-        pk=pk,
+    claims_qs = Claim.objects.prefetch_related('claim_sources__source')
+    if request.user.role not in EDITOR_ROLES:
+        claims_qs = claims_qs.filter(status=ContentStatus.PUBLISHED)
+
+    qs = Politician.objects.select_related('party', 'created_by').prefetch_related(
+        'terms__position',
+        'politician_sources__source',
+        Prefetch('claims', queryset=claims_qs),
     )
-    return render(request, 'politicians/detail.html', {'politician': politician})
+    if request.user.role not in EDITOR_ROLES:
+        qs = qs.filter(status=Politician.Status.PUBLISHED)
+
+    politician = get_object_or_404(qs, pk=pk)
+    Politician.objects.filter(pk=politician.pk).update(view_count=F('view_count') + 1)
+    politician.view_count += 1
+    is_bookmarked = Bookmark.objects.filter(user=request.user, politician=politician).exists()
+    return render(
+        request,
+        'politicians/detail.html',
+        {'politician': politician, 'is_bookmarked': is_bookmarked},
+    )

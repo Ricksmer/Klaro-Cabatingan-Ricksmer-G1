@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block title %}My Bookmarks | Klaro{% endblock %}
+{% block nav_bookmarks %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Saved references</p>
+    <h1>My bookmarks</h1>
+    <p>Politicians, source-cited news entries, and civic dictionary terms saved for quick reference.</p>
+  </div>
+</div>
+
+{% if total_bookmarks == 0 %}
+  <div class="card empty-state">
+    <div class="empty-state-inner">
+      <span class="empty-state-icon"><i data-lucide="bookmark" aria-hidden="true"></i></span>
+      <h2>No bookmarks saved yet</h2>
+      <p>Use the <strong>Save bookmark</strong> button on any politician profile, news entry, or civic dictionary term to keep it here.</p>
+      <div class="form-actions" style="justify-content:center;">
+        <a class="btn" href="{% url 'politicians:directory' %}">Browse directory</a>
+        <a class="btn secondary" href="{% url 'civic:dictionary_list' %}">Civic dictionary</a>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="page-heading" style="margin-bottom:var(--space-4);">
+      <div><p class="eyebrow">Public officials</p><h2>Saved politicians ({{ politician_bookmarks|length }})</h2></div>
+    </div>
+    {% if politician_bookmarks %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Official</th><th>Party</th><th>Saved on</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for bm in politician_bookmarks %}
+              <tr>
+                <td><a href="{% url 'politicians:detail' bm.politician.pk %}">{{ bm.politician.full_name }}</a></td>
+                <td>{{ bm.politician.party.name|default:"Independent" }}</td>
+                <td>{{ bm.created_at|date:"M j, Y" }}</td>
+                <td>
+                  <form method="post" action="{% url 'civic:bookmark_toggle' 'politician' bm.politician.pk %}" class="inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'civic:bookmark_list' %}">
+                    <button type="submit" class="btn secondary" style="min-height:34px;padding:.3rem .65rem;font-size:.82rem;">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="margin:0;color:var(--muted);">No politicians bookmarked yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="page-heading" style="margin-bottom:var(--space-4);">
+      <div><p class="eyebrow">Civic updates</p><h2>Saved news entries ({{ article_bookmarks|length }})</h2></div>
+    </div>
+    {% if article_bookmarks %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Headline</th><th>Saved on</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for bm in article_bookmarks %}
+              <tr>
+                <td><a href="{% url 'civic:article_detail' bm.article.pk %}">{{ bm.article.title }}</a></td>
+                <td>{{ bm.created_at|date:"M j, Y" }}</td>
+                <td>
+                  <form method="post" action="{% url 'civic:bookmark_toggle' 'article' bm.article.pk %}" class="inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'civic:bookmark_list' %}">
+                    <button type="submit" class="btn secondary" style="min-height:34px;padding:.3rem .65rem;font-size:.82rem;">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="margin:0;color:var(--muted);">No news entries bookmarked yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="page-heading" style="margin-bottom:var(--space-4);">
+      <div><p class="eyebrow">Civic literacy</p><h2>Saved dictionary terms ({{ term_bookmarks|length }})</h2></div>
+    </div>
+    {% if term_bookmarks %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Term</th><th>Definition</th><th>Saved on</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for bm in term_bookmarks %}
+              <tr>
+                <td><a href="{% url 'civic:dictionary_detail' bm.term.pk %}">{{ bm.term.term }}</a></td>
+                <td>{{ bm.term.definition|truncatewords:16 }}</td>
+                <td>{{ bm.created_at|date:"M j, Y" }}</td>
+                <td>
+                  <form method="post" action="{% url 'civic:bookmark_toggle' 'term' bm.term.pk %}" class="inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'civic:bookmark_list' %}">
+                    <button type="submit" class="btn secondary" style="min-height:34px;padding:.3rem .65rem;font-size:.82rem;">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="margin:0;color:var(--muted);">No dictionary terms bookmarked yet.</p>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

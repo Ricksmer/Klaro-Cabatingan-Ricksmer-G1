@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Manage Sources | Klaro{% endblock %}
+{% block nav_politicians %}active{% endblock %}
+{% block nav_politicians_editor %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Reference library</p>
+    <h1>Verified sources</h1>
+    <p>Shared references linked across politician profiles, news entries, and claim comparisons.</p>
+  </div>
+  <div class="form-actions" style="margin-top:0;">
+    <a class="btn" href="{% url 'civic:source_add' %}"><i data-lucide="plus" aria-hidden="true"></i>Add source</a>
+  </div>
+</div>
+<div class="card">
+  {% if sources %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Title</th><th>URL</th><th>Linked records</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for src in sources %}
+        <tr>
+          <td>{{ src.title }}</td>
+          <td><a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.url|truncatechars:55 }}</a></td>
+          <td>
+            {{ src.politician_count }} profile{{ src.politician_count|pluralize }},
+            {{ src.article_count }} news,
+            {{ src.claim_count }} claim{{ src.claim_count|pluralize }}
+          </td>
+          <td>
+            <div class="row-actions">
+              <a href="{% url 'civic:source_edit' src.pk %}"><i data-lucide="pencil" aria-hidden="true"></i>Edit</a>
+              <a class="danger-link" href="{% url 'civic:source_delete' src.pk %}"><i data-lucide="trash-2" aria-hidden="true"></i>Delete</a>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-state-inner">
+        <span class="empty-state-icon"><i data-lucide="link-2" aria-hidden="true"></i></span>
+        <h2>No sources recorded yet</h2>
+        <p>Add official government, audit, or news URLs so profiles, news entries, and claims can be verified and published.</p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

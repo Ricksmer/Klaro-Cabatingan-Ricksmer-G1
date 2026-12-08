@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from civic.models import PoliticianSource, Source
 from politicians.models import Party, Politician, Position, TermOfOffice
 
 PARTIES = [
@@ -469,6 +470,21 @@ class Command(BaseCommand):
         created_count = 0
         updated_count = 0
 
+        official_gazette, _ = Source.objects.get_or_create(
+            url='https://www.officialgazette.gov.ph/',
+            defaults={
+                'title': 'Official Gazette of the Republic of the Philippines',
+                'created_by': creator,
+            },
+        )
+        senate_source, _ = Source.objects.get_or_create(
+            url='https://web.senate.gov.ph/senators/sen20th.asp',
+            defaults={
+                'title': 'Senate of the Philippines — 20th Congress Roster',
+                'created_by': creator,
+            },
+        )
+
         for entry in OFFICIALS:
             party_obj = parties.get(entry['party']) if entry['party'] else None
             politician = Politician.objects.filter(
@@ -483,6 +499,7 @@ class Command(BaseCommand):
                     birth_date=entry['birth_date'],
                     party=party_obj,
                     biography=entry['biography'],
+                    status=Politician.Status.PUBLISHED,
                     created_by=creator,
                 )
                 created_count += 1
@@ -492,10 +509,20 @@ class Command(BaseCommand):
                 politician.birth_date = entry['birth_date']
                 politician.party = party_obj
                 politician.biography = entry['biography']
+                politician.status = Politician.Status.PUBLISHED
                 if politician.created_by_id is None and creator is not None:
                     politician.created_by = creator
                 politician.save()
                 updated_count += 1
+
+            primary_pos = entry['terms'][0][0] if entry['terms'] else 'Senator'
+            default_source = (
+                official_gazette if primary_pos in ('President', 'Vice President') else senate_source
+            )
+            PoliticianSource.objects.get_or_create(
+                politician=politician,
+                source=default_source,
+            )
 
             desired_keys = set()
             for pos_name, start_year, end_year in entry['terms']:

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Delete Source | Klaro{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <p class="eyebrow">Confirm deletion</p>
+  <h1>Delete source</h1>
+  <p>Are you sure you want to delete <strong>{{ source.title }}</strong> (<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.url }}</a>)?</p>
+  {% if total_links > 0 %}
+    <div class="alert error" role="alert">
+      <i data-lucide="circle-alert" aria-hidden="true"></i>
+      <span>This source is currently linked to {{ total_links }} record{{ total_links|pluralize }}. Under BR-13, linked sources cannot be deleted until all references are removed.</span>
+    </div>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-actions">
+      {% if total_links == 0 %}
+        <button type="submit" class="btn danger"><i data-lucide="trash-2" aria-hidden="true"></i>Delete source</button>
+      {% endif %}
+      <a class="btn secondary" href="{% url 'civic:source_list' %}"><i data-lucide="arrow-left" aria-hidden="true"></i>Back to sources</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

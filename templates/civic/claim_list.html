@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Claim Comparisons | Klaro{% endblock %}
+{% block nav_claims %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Evidence side-by-side</p>
+    <h1>Claim comparison</h1>
+    <p>Compare public statements made by officials alongside supporting and conflicting sources. Klaro does not issue true/false verdicts.</p>
+  </div>
+  {% if user.role == 'admin' or user.role == 'editor' %}
+    <a class="btn" href="{% url 'civic:claim_manage' %}"><i data-lucide="pencil-ruler" aria-hidden="true"></i>Manage claims</a>
+  {% endif %}
+</div>
+
+<div class="card search-panel">
+  <form method="get" class="search-form">
+    <div class="field">
+      <label for="q"><i data-lucide="search" aria-hidden="true"></i>Search claims</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="Keyword or official's name">
+    </div>
+    <div class="field">
+      <label for="politician"><i data-lucide="landmark" aria-hidden="true"></i>Politician</label>
+      <select id="politician" name="politician">
+        <option value="">All officials</option>
+        {% for p in politicians %}
+          <option value="{{ p.pk }}" {% if selected_politician == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.full_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn"><i data-lucide="search" aria-hidden="true"></i>Filter</button>
+    {% if q or selected_politician %}
+      <a class="btn secondary" href="{% url 'civic:claim_list' %}">Clear</a>
+    {% endif %}
+  </form>
+</div>
+
+<p class="results-line">
+  <span>Showing {{ claims|length }} claim{{ claims|length|pluralize }}.</span>
+</p>
+
+{% if claims %}
+  {% for claim in claims %}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;margin-bottom:.75rem;">
+        <div>
+          <a href="{% url 'politicians:detail' claim.politician.pk %}" style="font-weight:700;font-size:.9rem;">{{ claim.politician.full_name }}</a>
+          {% if user.role == 'admin' or user.role == 'editor' %}
+            <span class="status-badge status-{{ claim.status|lower }}" style="margin-left:.45rem;">{{ claim.get_status_display }}</span>
+          {% endif %}
+        </div>
+        <a class="btn secondary" href="{% url 'civic:claim_detail' claim.pk %}">Inspect comparison</a>
+      </div>
+      <h2 style="margin-bottom:var(--space-4);font-size:1.25rem;">“{{ claim.claim_text }}”</h2>
+      <div class="claim-columns">
+        <div class="claim-col supports">
+          <strong>Supporting sources ({{ claim.supporting_sources|length }})</strong>
+          {% for cs in claim.supporting_sources %}
+            <a href="{{ cs.source.url }}" target="_blank" rel="noopener noreferrer">{{ cs.source.title }}</a>
+          {% empty %}
+            <span style="color:var(--muted);font-size:.86rem;">No supporting sources linked.</span>
+          {% endfor %}
+        </div>
+        <div class="claim-col conflicts">
+          <strong>Conflicting sources ({{ claim.conflicting_sources|length }})</strong>
+          {% for cs in claim.conflicting_sources %}
+            <a href="{{ cs.source.url }}" target="_blank" rel="noopener noreferrer">{{ cs.source.title }}</a>
+          {% empty %}
+            <span style="color:var(--muted);font-size:.86rem;">No conflicting sources linked.</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="card empty-state">
+    <div class="empty-state-inner">
+      <span class="empty-state-icon"><i data-lucide="scale" aria-hidden="true"></i></span>
+      <h2>No claims found</h2>
+      <p>Try clearing your filter or check back once editors publish claim comparisons.</p>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
